@@ -1,7 +1,7 @@
 {
   "name": "Outline",
   "standalone": true,
-  "about": "Not built with Fournée. A typeable traditional outline: I, A, 1, a, i with no full stops, every line a toggle, Bellefair at 1.15 line spacing, Belleza title. title-fonts.html compares the title faces tried. index.html is the published source; sample.html is the same editor with the example outline, saved in the browser only.",
+  "about": "Not built with Fournée. A typeable traditional outline: I, A, 1, a, i with no full stops, every line a toggle, Bellefair at 1.15 line spacing, Belleza title. A hideable left panel holds the line tools, the look (triangle blues dark-out / light-out / none, light or dark mode, taupe / soft / white paper) and the shortcuts. title-fonts.html compares the title faces tried. index.html is the published source; sample.html is the same editor with the example outline, saved in the browser only.",
   "online": "https://claude.ai/artifact/YGW8NR6BUU5vAfq1akQb6j",
   "preview": "sample.html",
   "fonts": {
@@ -10,7 +10,21 @@
     "Eyebrow": "Josefin Sans"
   },
   "colors": {
-    "bg": "#ffffff",
-    "text": "#000000"
+    "paper (taupe)": "#E9E4DD",
+    "paper (soft)": "#F4F2EE",
+    "paper (white)": "#FFFFFF",
+    "text": "#000000",
+    "title": "#0A3D62",
+    "eyebrow": "#2F82B8",
+    "triangles (outer to inner)": [
+      "#0A3D62",
+      "#1B5F8F",
+      "#2F82B8",
+      "#52A5DA",
+      "#86C8F0"
+    ],
+    "dark: background": "#000000",
+    "dark: text and title": "#E9E4DD",
+    "dark: eyebrow": "#C3E2F6"
   }
 }

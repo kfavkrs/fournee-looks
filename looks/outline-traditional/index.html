@@ -1,3 +1,7 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outline</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -7,7 +11,7 @@
   /* Layout: one centred reading column; a traditional numbered outline (I, A, 1, a, i) where every line is a toggle,
      each level's toggles set directly under its parent's number, set close in Bellefair at 1.15.
      Toggle, number and text are separated by one equal gap.
-     A quiet tool bar sits at the bottom for touch screens (the same actions as the keyboard shortcuts). */
+     A hideable left panel holds the line tools, the look (triangle colours, light/dark, paper) and the shortcuts. */
   :root {
     --bg: #ffffff;
     --fg: #000000;
@@ -34,7 +38,7 @@
     font-family: var(--face-text); font-size: var(--size-toggle); line-height: var(--leading);
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
-    padding-block: 3rem 7rem;
+    padding-block: 3rem 5rem;
   }
   .page { max-width: 40rem; margin: 0 auto; display: grid; gap: 1.75rem; min-width: 0; }
 
@@ -57,14 +61,6 @@
   .outline [contenteditable].is-empty:not(:focus)::before { content: none; }
   .outline.single [contenteditable].is-empty::before { content: attr(data-placeholder); }
 
-  .tools button {
-    font-family: var(--face-eyebrow); font-size: var(--size-eyebrow); line-height: var(--leading);
-    text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600;
-    background: none; color: var(--fg); border: 0; border-bottom: 1px solid var(--line); padding: 0; cursor: pointer;
-  }
-  .tools button:disabled { opacity: 0.35; cursor: default; }
-  .tools button:focus-visible, .twist:focus-visible { outline: 1px solid var(--line); outline-offset: 4px; }
-  .status { margin-left: auto; color: var(--faint); }
 
   .outline { display: grid; min-width: 0; line-height: var(--leading-outline); position: relative; }
   .row { position: relative; display: grid; grid-template-columns: var(--twist) auto minmax(0, 1fr); column-gap: var(--gap); align-items: baseline; min-width: 0; padding-block: 0.15em; }
@@ -97,21 +93,194 @@
   body.dragging, body.dragging * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
   @media (hover: none), (pointer: coarse) { .grip { display: none; } }
 
-  .tools {
-    position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line);
-    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-    padding-block: 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+
+  /* ── accent: blue toggle triangles by level ── */
+  /* D: every toggle triangle blue, darkest at the outer level, lighter at each level in */
+  :root { --tri-0: #0A3D62; --tri-1: #1B5F8F; --tri-2: #2F82B8; --tri-3: #52A5DA; --tri-4: #86C8F0; --title-blue: var(--tri-0); --eyebrow-blue: var(--tri-2); }
+  :root[data-accent="d"] .twist[data-depth="0"] { color: var(--tri-0); }
+  :root[data-accent="d"] .twist[data-depth="1"] { color: var(--tri-1); }
+  :root[data-accent="d"] .twist[data-depth="2"] { color: var(--tri-2); }
+  :root[data-accent="d"] .twist[data-depth="3"] { color: var(--tri-3); }
+  :root[data-accent="d"] .twist[data-depth="4"] { color: var(--tri-4); }
+  :root[data-accent="d"] .twist.empty { opacity: 0.45; }
+  /* Dark page text and title: a very light greyish taupe */
+  :root[data-theme="dark"] { --fg: #E9E4DD; --line: #E9E4DD; }
+  /* Light page: the same taupe as the page background */
+  :root[data-theme="light"] { --bg: #E9E4DD; }
+  :root[data-theme="light"][data-lightbg="mid"] { --bg: #F4F2EE; }
+  :root[data-theme="light"][data-lightbg="white"] { --bg: #FFFFFF; }
+  :root:is([data-accent="d"], [data-accent="e"]) h1 { color: var(--title-blue); }
+  :root[data-theme="dark"]:is([data-accent="d"], [data-accent="e"]) h1 { color: #E9E4DD; }
+  :root:is([data-accent="d"], [data-accent="e"]) #f-eyebrow { color: var(--eyebrow-blue); }
+  /* Dark page: eyebrow a very pale blue, almost white */
+  :root[data-theme="dark"]:is([data-accent="d"], [data-accent="e"]) #f-eyebrow { color: #C3E2F6; }
+  /* E: same blues flipped, lightest at the outer level, darker at each level in */
+  :root[data-accent="e"] .twist[data-depth="0"] { color: var(--tri-4); }
+  :root[data-accent="e"] .twist[data-depth="1"] { color: var(--tri-3); }
+  :root[data-accent="e"] .twist[data-depth="2"] { color: var(--tri-2); }
+  :root[data-accent="e"] .twist[data-depth="3"] { color: var(--tri-1); }
+  :root[data-accent="e"] .twist[data-depth="4"] { color: var(--tri-0); }
+  :root[data-accent="e"] .twist.empty { opacity: 0.45; }
+
+
+
+  /* ── side panel: editing tools, look settings and shortcuts, hideable ── */
+  :root { --panel-w: 17rem; --ui: var(--face-eyebrow); --hair: rgba(0, 0, 0, 0.14); --wash: rgba(0, 0, 0, 0.05); }
+  :root[data-theme="dark"] { --hair: rgba(255, 255, 255, 0.18); --wash: rgba(255, 255, 255, 0.07); --faint: rgba(233, 228, 221, 0.5); }
+  body { transition: padding-left 0.2s ease; }
+  @media (min-width: 56rem) { :root[data-panel="open"] body { padding-left: calc(var(--panel-w) + 2rem); } }
+
+  .panel {
+    position: fixed; top: 0; bottom: 0; left: 0; width: var(--panel-w); z-index: 20;
+    background: var(--bg); border-right: 1px solid var(--hair);
+    display: flex; flex-direction: column; font-family: var(--ui); font-size: 0.8125rem; line-height: 1.4;
+    padding: calc(1rem + env(safe-area-inset-top, 0px)) 1.25rem calc(1rem + env(safe-area-inset-bottom, 0px)) max(1.25rem, env(safe-area-inset-left, 0px));
+    overflow-y: auto; transform: translateX(-100%); visibility: hidden;
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
   }
-  .tools .inner { max-width: 40rem; margin: 0 auto; display: flex; gap: 0.5rem 1.25rem; flex-wrap: wrap; align-items: baseline; }
-  .tools .keys { color: var(--faint); font-family: var(--face-eyebrow); font-size: var(--size-eyebrow); line-height: 1.6; flex-basis: 100%; }
+  :root[data-panel="open"] .panel { transform: none; visibility: visible; transition: transform 0.2s ease; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+  .panel-name { font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; }
+  .icon-btn {
+    font: inherit; background: none; border: 0; color: var(--fg); cursor: pointer; border-radius: 6px;
+    width: 2rem; height: 2rem; display: inline-grid; place-items: center; font-size: 1rem;
+  }
+  .icon-btn:hover { background: var(--wash); }
+  .panel-open {
+    position: fixed; top: calc(0.9rem + env(safe-area-inset-top, 0px)); left: max(0.9rem, env(safe-area-inset-left, 0px)); z-index: 15;
+    border: 1px solid var(--hair); background: var(--bg);
+  }
+  :root[data-panel="open"] .panel-open { visibility: hidden; }
+
+  .section { padding-block: 1rem; border-top: 1px solid var(--hair); display: grid; gap: 0.75rem; }
+  .section:first-of-type { border-top: 0; padding-top: 0; }
+  .section-label { font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.6875rem; color: var(--faint); margin: 0; }
+  .field { display: grid; gap: 0.4rem; }
+  .field-name { margin: 0; }
+
+  /* editing tools: pairs of buttons, two per row */
+  .pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+  .tool {
+    font: inherit; color: var(--fg); background: none; border: 1px solid var(--hair); border-radius: 6px;
+    padding: 0.45rem 0.5rem; cursor: pointer; display: flex; align-items: center; gap: 0.45rem; text-align: left;
+  }
+  .tool:hover:not(:disabled) { background: var(--wash); }
+  .tool:disabled { opacity: 0.35; cursor: default; }
+  .tool .glyph { width: 1em; text-align: center; opacity: 0.7; }
+  .status { color: var(--faint); min-height: 1.4em; margin: 0; }
+
+  /* segmented choices */
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--hair); border-radius: 6px; padding: 2px; gap: 2px; }
+  .seg button {
+    font: inherit; background: none; border: 0; border-radius: 4px; color: var(--fg); padding: 0.4rem 0.25rem; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; white-space: nowrap;
+  }
+  .seg button:hover { background: var(--wash); }
+  .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .seg button:disabled { opacity: 0.35; cursor: default; background: none; color: var(--fg); }
+  .ramp { display: inline-flex; gap: 1px; }
+  .ramp i { width: 0; height: 0; border-left: 0.36em solid; border-top: 0.24em solid transparent; border-bottom: 0.24em solid transparent; }
+  .swatch { width: 0.85em; height: 0.85em; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.25); flex: none; }
+  .hint { color: var(--faint); margin: 0; }
+
+  /* shortcuts */
+  details.keys summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+  details.keys summary::-webkit-details-marker { display: none; }
+  details.keys summary::after { content: "+"; color: var(--faint); }
+  details.keys[open] summary::after { content: "−"; }
+  .keylist { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 0.75rem; margin: 0.75rem 0 0; }
+  .keylist dt { white-space: nowrap; }
+  .keylist dd { margin: 0; color: var(--faint); }
+  kbd { font-family: inherit; border: 1px solid var(--hair); border-radius: 4px; padding: 0 0.3em; }
+
+  .panel :focus-visible { outline: 1px solid var(--line); outline-offset: 2px; }
+  .twist:focus-visible { outline: 1px solid var(--line); outline-offset: 4px; }
+
+  /* narrow screens: the panel slides over the page, with a shade behind it */
+  .shade { display: none; }
+  @media (max-width: 55.99rem) {
+    :root[data-panel="open"] .shade { display: block; position: fixed; inset: 0; z-index: 19; background: rgba(0, 0, 0, 0.25); }
+    .panel { box-shadow: 0 0 2rem rgba(0, 0, 0, 0.15); }
+  }
+  @media (hover: none) { .keys-wrap { display: none; } }
+  :root[data-panel="closed"] body { padding-top: 4.25rem; }
+  @media (prefers-reduced-motion: reduce) { .panel, body { transition: none !important; } }
 
   @media (max-width: 30rem) {
     :root { --size-title: 2.05rem; }
-    .tools .keys { display: none; }
   }
-  @media (hover: none) { .tools .keys { display: none; } }
   @media (prefers-reduced-motion: reduce) { .twist::before { transition: none; } }
 </style>
+
+
+<button type="button" class="icon-btn panel-open" id="panel-open" aria-label="Show panel" aria-controls="panel" title="Show panel">☰</button>
+<div class="shade" id="shade"></div>
+<aside class="panel" id="panel" aria-label="Outline tools and look">
+  <div class="panel-head">
+    <span class="panel-name">Outline</span>
+    <button type="button" class="icon-btn" id="panel-close" aria-label="Hide panel" title="Hide panel">«</button>
+  </div>
+
+  <section class="section tools" role="toolbar" aria-label="Line tools">
+    <p class="section-label">Edit</p>
+    <div class="pairs">
+      <button type="button" class="tool" data-act="undo" disabled><span class="glyph">↶</span>Undo</button>
+      <button type="button" class="tool" data-act="redo" disabled><span class="glyph">↷</span>Redo</button>
+      <button type="button" class="tool" data-act="outdent"><span class="glyph">⇤</span>Outdent</button>
+      <button type="button" class="tool" data-act="indent"><span class="glyph">⇥</span>Indent</button>
+      <button type="button" class="tool" data-act="up"><span class="glyph">↑</span>Move up</button>
+      <button type="button" class="tool" data-act="down"><span class="glyph">↓</span>Move down</button>
+      <button type="button" class="tool" data-act="open-all"><span class="glyph">▾</span>Open all</button>
+      <button type="button" class="tool" data-act="close-all"><span class="glyph">▸</span>Close all</button>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+  </section>
+
+  <section class="section" id="look">
+    <p class="section-label">Look</p>
+    <div class="field">
+      <p class="field-name">Triangles</p>
+      <div class="seg" data-key="accent">
+        <button type="button" data-v="d" title="Darkest blue at the outer level"><span class="ramp"><i style="color:#0A3D62"></i><i style="color:#2F82B8"></i><i style="color:#86C8F0"></i></span>Dark out</button>
+        <button type="button" data-v="e" title="Lightest blue at the outer level"><span class="ramp"><i style="color:#86C8F0"></i><i style="color:#2F82B8"></i><i style="color:#0A3D62"></i></span>Light out</button>
+        <button type="button" data-v="none" title="No colour">None</button>
+      </div>
+    </div>
+    <div class="field">
+      <p class="field-name">Mode</p>
+      <div class="seg" data-key="theme">
+        <button type="button" data-v="light">Light</button>
+        <button type="button" data-v="dark">Dark</button>
+      </div>
+    </div>
+    <div class="field">
+      <p class="field-name">Paper</p>
+      <div class="seg" data-key="lightbg">
+        <button type="button" data-v="taupe"><span class="swatch" style="background:#E9E4DD"></span>Taupe</button>
+        <button type="button" data-v="mid"><span class="swatch" style="background:#F4F2EE"></span>Soft</button>
+        <button type="button" data-v="white"><span class="swatch" style="background:#FFFFFF"></span>White</button>
+      </div>
+      <p class="hint" id="paper-hint" hidden>Paper applies in Light mode.</p>
+    </div>
+  </section>
+
+  <section class="section keys-wrap">
+    <details class="keys">
+      <summary class="section-label">Shortcuts</summary>
+      <dl class="keylist">
+        <dt><kbd>Enter</kbd></dt><dd>New line</dd>
+        <dt><kbd>Tab</kbd></dt><dd>Indent</dd>
+        <dt><kbd>⇧</kbd> <kbd>Tab</kbd></dt><dd>Outdent</dd>
+        <dt><kbd>⌘</kbd> <kbd>Enter</kbd></dt><dd>Open or close a line (on an empty one, starts one)</dd>
+        <dt><kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Move a line</dd>
+        <dt><kbd>⌘</kbd> <kbd>Z</kbd></dt><dd>Undo</dd>
+        <dt><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd></dt><dd>Redo</dd>
+        <dt><kbd>⌘</kbd> <kbd>\</kbd></dt><dd>Show or hide this panel</dd>
+        <dt>Drag ⋮⋮</dt><dd>Move a line; left or right changes its level</dd>
+      </dl>
+    </details>
+  </section>
+</aside>
 
 <main class="page">
   <header>
@@ -123,20 +292,6 @@
   <div class="outline" id="outline"><p class="loading">Opening your outline…</p></div>
 </main>
 
-<div class="tools" role="toolbar" aria-label="Line tools">
-  <div class="inner">
-    <button type="button" data-act="undo" disabled>Undo</button>
-    <button type="button" data-act="redo" disabled>Redo</button>
-    <button type="button" data-act="outdent">Outdent</button>
-    <button type="button" data-act="indent">Indent</button>
-    <button type="button" data-act="open-all">Open all</button>
-    <button type="button" data-act="close-all">Close all</button>
-    <button type="button" data-act="up">Move up</button>
-    <button type="button" data-act="down">Move down</button>
-    <span class="eyebrow-style status" id="status" aria-live="polite"></span>
-    <span class="keys">⌘Z undo · ⇧⌘Z redo · Enter new line · Tab indent · Shift Tab outdent · Ctrl/⌘ Enter open or close (on a line with nothing inside, starts one) · Alt Shift ↑ ↓ move · drag ⋮⋮ to move a line (left or right changes its level)</span>
-  </div>
-</div>
 
 <script>
 (function () {
@@ -231,12 +386,12 @@
       while (stack.length > 1 && stack[stack.length - 1].depth >= it.depth) stack.pop();
       var parent = stack[stack.length - 1].el, kids = hasKids(i);
       var row = document.createElement('div'); row.className = 'row';
-      var tw = document.createElement('button'); tw.type = 'button'; tw.className = 'twist' + (kids ? '' : ' empty'); tw.tabIndex = -1;
+      var tw = document.createElement('button'); tw.type = 'button'; tw.className = 'twist' + (kids ? '' : ' empty'); tw.tabIndex = -1; tw.dataset.depth = Math.min(it.depth, 4);
       if (kids) { tw.setAttribute('aria-expanded', it.open ? 'true' : 'false'); tw.setAttribute('aria-label', it.open ? 'Close' : 'Open'); }
       else tw.setAttribute('aria-label', 'Add a line inside');
       tw.dataset.id = it.id; row.appendChild(tw);
       if (!readOnly) { var gp = document.createElement('span'); gp.className = 'grip'; gp.setAttribute('aria-hidden', 'true'); gp.textContent = '⋮⋮'; gp.dataset.id = it.id; row.appendChild(gp); }
-      var mk = document.createElement('span'); mk.className = 'marker'; mk.setAttribute('aria-hidden', 'true'); mk.textContent = marker(it.depth, counts[it.depth]); row.appendChild(mk);
+      var mk = document.createElement('span'); mk.className = 'marker'; mk.dataset.depth = it.depth; mk.setAttribute('aria-hidden', 'true'); mk.textContent = marker(it.depth, counts[it.depth]); row.appendChild(mk);
       var t = document.createElement('div'); t.className = 'text'; t.dataset.id = it.id;
       t.setAttribute('contenteditable', readOnly ? 'false' : 'plaintext-only'); t.spellcheck = true;
       t.setAttribute('role', 'textbox'); t.dataset.placeholder = items.length === 1 ? 'Start typing…' : 'Type here';
@@ -572,6 +727,37 @@
       setStatus(snap.metadata.fromCache ? 'Showing your last copy' : 'Saved');
     }, function () { clearTimeout(timer); setStatus('Can’t reach your saved outline. Changes stay in this browser.'); docRef = null; if (!loaded) startLocal(); });
   }
+
+  /* look settings + panel, remembered in this browser */
+  var LOOK_KEY = 'outline-traditional.look';
+  var demo = { accent: 'd', theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', lightbg: 'taupe', panel: 'open' };
+  try { var saved = JSON.parse(localStorage.getItem(LOOK_KEY) || 'null'); if (saved) for (var k in demo) if (saved[k]) demo[k] = saved[k]; } catch (e) {}
+  if (!localStorage.getItem(LOOK_KEY) && window.matchMedia('(max-width: 55.99rem)').matches) demo.panel = 'closed';
+  function paintDemo() {
+    var r = document.documentElement;
+    r.dataset.accent = demo.accent; r.dataset.theme = demo.theme; r.dataset.lightbg = demo.lightbg; r.dataset.panel = demo.panel;
+    document.querySelectorAll('#look .seg').forEach(function (set) {
+      set.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === demo[set.dataset.key] ? 'true' : 'false'); });
+    });
+    var dark = demo.theme === 'dark';
+    document.querySelectorAll('[data-key="lightbg"] button').forEach(function (b) { b.disabled = dark; });
+    document.getElementById('paper-hint').hidden = !dark;
+    document.getElementById('panel-open').setAttribute('aria-expanded', demo.panel === 'open' ? 'true' : 'false');
+    try { localStorage.setItem(LOOK_KEY, JSON.stringify(demo)); } catch (e) {}
+  }
+  document.getElementById('look').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.disabled) return;
+    demo[b.closest('.seg').dataset.key] = b.dataset.v; paintDemo();
+  });
+  function setPanel(v) { demo.panel = v; paintDemo(); if (v === 'open') document.getElementById('panel-close').focus(); else document.getElementById('panel-open').focus(); }
+  document.getElementById('panel-open').addEventListener('click', function () { setPanel('open'); });
+  document.getElementById('panel-close').addEventListener('click', function () { setPanel('closed'); });
+  document.getElementById('shade').addEventListener('click', function () { setPanel('closed'); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && demo.panel === 'open' && window.matchMedia('(max-width: 55.99rem)').matches) setPanel('closed');
+    if ((e.metaKey || e.ctrlKey) && e.key === '\\') { e.preventDefault(); setPanel(demo.panel === 'open' ? 'closed' : 'open'); }
+  });
+  paintDemo();
 
   (function boot(tries) {
     if (window.claude && window.claude.use) {
