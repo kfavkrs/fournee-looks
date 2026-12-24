@@ -145,9 +145,95 @@
     });
   }
 
+  /* One Style: a second row for a style with several versions (Heading: All · XL · LG · MD · SM). Fontdant's own fields edit
+     the base style, and a version with its own value ignores them. Here one version gets fields of its own, and "All"
+     reaches every version, except for size: there it is the plain style's, so the headings keep their steps. */
+  function oneSize(body, styles, steps) {
+    var T = window.FontdantTokens, C = window.FontdantCheck, F = window.FontdantFonts, type = function () { return steps.fontdant(); };
+    var row = make('div', 'fd-seg look-sizes'), mine = make('div', 'fd-styles__fields look-size'), pick = '', shown = null;
+    if (!T || !C || !F || !type()) return;
+    row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', 'Which size'); body.appendChild(row); body.appendChild(mine);
+    var copy = function (v) { return JSON.parse(JSON.stringify(v || {})); }, cap = function (w) { return w.charAt(0).toUpperCase() + w.slice(1); };
+    var label = function (k) { return k.length < 3 ? k.toUpperCase() : cap(k); };
+    function role() { var b = styles.querySelector('[data-stylerole][aria-pressed="true"]'), n = b && b.getAttribute('data-stylerole'); return T.roles.filter(function (x) { return x.name === n; })[0]; }
+    function versions(r) { return Object.assign({}, r.steps, r.variants); }
+    function change(fn) {
+      var d = copy(type().draft()); d.roles = d.roles || {}; fn(d.roles, d);
+      Object.keys(d.roles).forEach(function (k) { if (!Object.keys(d.roles[k]).length) delete d.roles[k]; });
+      if (!Object.keys(d.roles).length) delete d.roles;
+      type().wear(d);
+    }
+    var FIELDS = [['face', 'Face'], ['weight', 'Weight'], ['size', 'Size', 12, 160, 1, 'px'], ['leading', 'Line spacing', 0.8, 2.5, 0.05], ['tracking', 'Letter spacing', -0.1, 0.3, 0.01, 'em'], ['case', 'Case']];
+    FIELDS.forEach(function (f) {
+      var l = make('label', 'fd-styles__f', '<span class="fd-pal__label"></span>'), i = make(f[2] == null ? 'select' : 'input'); l.firstChild.textContent = f[1];
+      i.setAttribute('data-lookfield', f[0]);
+      if (f[2] == null) l.appendChild(i);
+      else { i.type = 'number'; i.min = f[2]; i.max = f[3]; i.step = f[4]; var u = make('span', 'fd-styles__unit'); u.appendChild(i); if (f[5]) u.appendChild(document.createTextNode(' ' + f[5])); l.appendChild(u); }
+      mine.appendChild(l);
+    });
+    var back = make('button', 'fr-link look-size__back'); back.type = 'button'; mine.appendChild(back);
+    back.addEventListener('click', function () { var n = shown; change(function (roles) { delete roles[n]; }); });
+    mine.addEventListener('change', function (e) {
+      var f = e.target.getAttribute('data-lookfield'), v = e.target.value, n = shown; if (!f || !n) return;
+      if (e.target.type === 'number') { v = Number(v); if (e.target.value === '' || isNaN(v)) return draw(); v = Math.max(Number(e.target.min), Math.min(Number(e.target.max), v)); }
+      change(function (roles, d) {
+        var o = roles[n] = roles[n] || {};
+        o[f] = f === 'size' ? Math.round(v / 16 / (d.scaling || 1) * 1e5) / 1e5 + 'rem' : f === 'tracking' ? (v ? v + 'em' : '0') : f === 'weight' && /^\d+$/.test(v) ? Number(v) : v;
+      });
+    });
+    row.addEventListener('click', function (e) { var b = e.target.closest('[data-looksize]'); if (b) { pick = b.getAttribute('data-looksize'); draw(); row.querySelector('[data-looksize="' + pick + '"]').focus(); } });
+
+    /* "All": after Fontdant has changed the base style, its versions drop their own value of that field */
+    function reach(f) {
+      var r = role(), vs = r && versions(r); if (!r || f === 'size' || !Object.keys(vs).length) return;
+      change(function (roles) {
+        var base = roles[r.name] || {};
+        Object.keys(vs).forEach(function (k) {
+          var n = r.name + '-' + k, o = roles[n] = roles[n] || {}; delete o[f];
+          if (f in base && f in (vs[k] || {})) o[f] = base[f];       // Fournée gives this version its own default, so say it outright
+        });
+      });
+    }
+    styles.addEventListener('change', function (e) { var f = e.target.getAttribute('data-rolefield'); if (f) setTimeout(reach, 0, f); });
+    styles.addEventListener('click', function (e) { var b = e.target.closest('[data-fieldreset]'); if (b) setTimeout(reach, 0, b.getAttribute('data-fieldreset')); });
+
+    function options(i, list, cur) {
+      i.textContent = ''; list.forEach(function (o) { var x = make('option'); x.value = o[0]; x.textContent = o[1]; x.selected = String(o[0]) === String(cur); i.appendChild(x); });
+    }
+    function draw() {
+      var r = role(); if (!r) return;
+      var vs = Object.keys(versions(r)); if (vs.indexOf(pick) < 0) pick = '';
+      row.hidden = !vs.length; row.textContent = '';
+      [''].concat(vs).forEach(function (k) {
+        var b = make('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('data-looksize', k); b.setAttribute('aria-checked', String(k === pick)); b.textContent = k ? label(k) : 'All'; row.appendChild(b);
+      });
+      body.classList.toggle('is-onesize', !!pick); shown = pick ? r.name + '-' + pick : null;
+      var d = type().draft(), R = C.resolve(d), by = {}; R.styles.forEach(function (s) { by[s.name] = s; });
+      if (!pick) {   // "All": say which versions differ, in place of Fontdant's note
+        styles.querySelectorAll('.fd-styles__keep').forEach(function (n) { n.remove(); });
+        if (vs.length) styles.querySelectorAll('[data-rolefield]').forEach(function (i) {
+          var f = i.getAttribute('data-rolefield'), key = { size: 'sizePx', tracking: 'trackingEm' }[f] || f, b = by[r.name];
+          var diff = vs.filter(function (k) { return String(by[r.name + '-' + k][key]) !== String(b[key]); });
+          if (diff.length) { var n = make('small', 'fd-styles__keep'); n.textContent = f === 'size' ? 'Plain ' + (r.label || r.name) + ' only' : 'Different: ' + diff.map(label).join(', '); i.closest('.fd-styles__f').appendChild(n); }
+        });
+        return;
+      }
+      var s = by[shown], own = (d.roles || {})[shown] || {}, get = function (f) { return mine.querySelector('[data-lookfield="' + f + '"]'); };
+      options(get('face'), ['display', 'text', 'mono'].map(function (sl) { var e = F.entryOf(R.faces[sl]); return [sl, { display: 'Headings', text: 'Body', mono: 'Code' }[sl] + ' · ' + (e ? e.family : R.faces[sl])]; }), s.face);
+      var w = Object.keys(T.weights).filter(function (k) { return k !== 'about'; }).map(function (k) { return [k, cap(k) + ' · ' + R.weights[k]]; });
+      if (!s.weightDial) w.push([s.weight, String(s.weight)]);
+      options(get('weight'), w, s.weightDial || s.weight);
+      options(get('case'), [['none', 'As typed'], ['upper', 'UPPERCASE'], ['lower', 'lowercase'], ['capitalize', 'Each Word']], s.case);
+      get('size').value = Math.round(s.sizePx * 10) / 10; get('leading').value = Math.round(s.leading * 100) / 100; get('tracking').value = Math.round((s.trackingEm || 0) * 1000) / 1000;
+      back.textContent = 'Back to default for ' + (r.label || r.name) + ' ' + label(pick); back.disabled = !Object.keys(own).length;
+    }
+    new MutationObserver(draw).observe(styles, { childList: true });
+    draw();
+  }
+
   /* Size and Styles: Fine-tune's parts as toggles of their own. Fontdant redraws the insides of [data-dials] and
      [data-styles] on every change, so those two stay whole and CSS shows or hides what is in them. */
-  function sizes(fine) {
+  function sizes(fine, steps) {
     if (!fine) return null;
     var dials = fine.querySelector('[data-dials]'), styles = fine.querySelector('[data-styles]'); if (!dials || !styles) return null;
     var wrap = make('div', 'look-type'), btns = {};
@@ -159,7 +245,7 @@
     function show(id, on) { btns[id].setAttribute('aria-expanded', String(on)); wrap.classList.toggle('show-' + id, on); }
     var one = make('details', 'look-tog look-one', '<summary>One Style</summary><div class="look-tog__body"></div>');
     var notes = make('details', 'look-tog look-notes', '<summary>Readability Notes</summary><div class="look-tog__body"></div>');
-    fine.parentNode.insertBefore(wrap, fine); wrap.appendChild(dials); one.lastChild.appendChild(styles); wrap.appendChild(one); wrap.appendChild(notes);
+    fine.parentNode.insertBefore(wrap, fine); wrap.appendChild(dials); one.lastChild.appendChild(styles); oneSize(one.lastChild, styles, steps); wrap.appendChild(one); wrap.appendChild(notes);
     fine.open = false; fine.hidden = true;
     fine.addEventListener('toggle', function () {   // Fournée opening Fine-tune by itself (a Fix link): open what was in it
       if (!fine.open) return;
@@ -198,7 +284,7 @@
     group(fd, [['[data-cards]', 'Presets'], ['[data-pick]', 'Fonts']], '.fd-pal__grid, [data-addbox]');
     if (fd && ctl) { var grid = $('.fd-pal__grid'); if (grid) fd.appendChild(grid); var add = $('[data-addbox]'); if (add) fd.appendChild(add); }   // after the toggles
     group(ctl, [['[data-scaling]', 'Size and Styles']], '[data-flash], [data-notes]');
-    sizes($('[data-fine]'));
+    sizes($('[data-fine]'), steps);
     // Spacing: the last toggle under Fontdant. Its events stay in it, so Fontdant doesn't take them for its own.
     var space = make('details', 'look-tog', '<summary>Spacing</summary><div class="look-tog__body"></div>'), last = ctl && ctl.querySelector(':scope > details.look-tog:last-of-type');
     space.lastChild.appendChild(ours.spacing); ours.spacing.hidden = false;

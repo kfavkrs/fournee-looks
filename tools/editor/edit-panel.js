@@ -76,6 +76,27 @@
       },
     };
   }
+  /* Added fonts: Fontdant offers a font for Body only when it has every weight from 400 to 700. Here any font a person
+     adds may be used for Body too (code fonts stay with Code); Fontdant still snaps each style to a weight the font has. */
+  function openSlots(e) {
+    if (e && e.category !== 'mono' && Array.isArray(e.slots) && e.slots.indexOf('text') < 0) e.slots = ['text'].concat(e.slots);
+    return e;
+  }
+  function openShelf(shelf, client) {   // each look keeps its own fonts, so they stay with it when it is renamed
+    var all = function (map) { Object.keys(map).forEach(function (id) { openSlots(map[id]).client = client; }); return map; };
+    return { load: function () { return shelf.load().then(all); }, save: function (map) { return shelf.save(all(map)); } };
+  }
+  function openMetrics() {   // so the Add a font box says the same before the font is added
+    return new Promise(function (ok) {
+      var s = document.createElement('script'); s.src = '/panel/metrics.js'; s.onerror = ok;   // Fontdant loads it itself later
+      s.onload = function () {
+        var M = window.FontdantMetrics;
+        if (M) window.FontdantMetrics = Object.assign({}, M, { makeEntry: function (o) { return openSlots(M.makeEntry(o)); } });
+        ok();
+      };
+      document.head.appendChild(s);
+    });
+  }
   function publish() {
     var recipe = steps.recipe(), colours = steps.frosting().draft();
     if (colours.overrides && Object.keys(colours.overrides).length) recipe.frosting.overrides = clone(colours.overrides);
@@ -139,7 +160,7 @@
   });
 
   // ── start ──
-  Promise.all([fetch(API).then(function (r) { if (!r.ok) throw new Error('no such look'); return r.json(); }), FourneePanel.load('/panel/')]).then(function (r) {
+  Promise.all([fetch(API).then(function (r) { if (!r.ok) throw new Error('no such look'); return r.json(); }), FourneePanel.load('/panel/'), openMetrics()]).then(function (r) {
     var data = r[0], recipe = data.recipe, base = recipe.scheme === 'Dark' ? FrostingTokens.dark : FrostingTokens.light;
     $('[data-name]').textContent = recipe.name; document.title = recipe.name + ' · Look editor';
     $('[data-revert]').disabled = !data.hasPrev;
@@ -147,7 +168,7 @@
     var adapter = makeAdapter(data); palettes = namedStore(FrostingStore.createStore(adapter, base));
     steps = window.lookSteps = KitchenSteps.mount($('[data-steps]'), {
       colours: { store: palettes.store, target: html },
-      type: { store: FontdantPanel.createStore(adapter), fontShelf: FontdantPanel.createShelf(adapter), client: recipe.client || recipe.name,
+      type: { store: FontdantPanel.createStore(adapter), fontShelf: openShelf(FontdantPanel.createShelf(adapter), recipe.client || recipe.name), client: recipe.client || recipe.name,
         baseUrl: '/fournee/fontdant/fonts', metricsUrl: '/panel/metrics.js' },
       sprinkles: KitchenSprinkles.store(adapter), name: recipe.name, client: recipe.client || recipe.name,
       point: false,   // no role names popping up on hover: too much on screen

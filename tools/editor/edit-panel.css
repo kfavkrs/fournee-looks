@@ -61,7 +61,16 @@ body { padding-right: var(--look-drawer); }
 .look-type .fd-pal__dialgrid label { grid-template-columns: 4.75em minmax(0, 1fr) auto; }
 .look-type .fd-pal__dialgrid :is(input, select) { width: 100%; }
 .look-type .fd-pal__dialgrid:last-child label { grid-template-columns: 1fr; }
-.look-one .fd-styles { gap: 1rem; }
+/* One Style: Fontdant redraws the insides of .fd-styles, so the size row sits beside it and CSS orders the pieces */
+.look-one > .look-tog__body { display: flex; flex-direction: column; gap: 1rem; }
+.look-one .fd-styles { display: contents; }
+.look-one .fd-styles__roles { order: 1; }
+.look-one .fd-styles__use { order: 2; }
+.look-one .look-sizes { order: 3; align-self: flex-start; }
+.look-one .fd-styles__fields { order: 4; }
+.look-one .fd-styles__acts { order: 5; }
+.look-one .look-sizes[hidden], .look-one > .look-tog__body:not(.is-onesize) > .look-size, .look-one .is-onesize > .fd-styles > :is(.fd-styles__fields, .fd-styles__acts) { display: none; }
+.look-size__back { grid-column: 1 / -1; justify-self: start; }
 .look-one .fd-styles__fields { gap: 1rem; }
 .look-one .fd-styles__checks { display: none; }
 .look-notes .look-notes__h { margin: 0 0 0.25rem; font-weight: 600; }
