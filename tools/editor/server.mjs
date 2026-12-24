@@ -2,7 +2,8 @@
 //   node tools/editor/server.mjs            starts it on http://127.0.0.1:4747/ and opens Chrome
 //   node tools/editor/server.mjs --no-open  starts it without opening a browser
 // Pages:  /                     the recipe book (every look, New / Rename / Delete)
-//         /look/<slug>/edit     the editor for one look
+//         /look/<slug>/edit     that look's sample page with Fournée's own panel beside it (edit-panel.js)
+//         /panel/               Fournée's panel files, straight from ../fournee, by Fournée's own list
 //         /look/<slug>/         that look's sample page (add ?clean to hide the "Style:" labels)
 // No dependencies. Binds to 127.0.0.1 only. Fournée is read from ../fournee (or FOURNEE_HOME), never changed.
 import { createServer } from 'node:http';
@@ -21,14 +22,17 @@ const DELETED = join(LOOKS, '_deleted');
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT) || 4747;
 
-// The same scripts tools/check.mjs loads, in the same order; emit.js and the font files for the live preview;
-// Fournée's default stylesheets for the recipe book page.
-const FOURNEE_FILES = ['frosting/dist/tokens.js', 'frosting/src/readability.js', 'frosting/src/gallery.js', 'fontdant/dist/type-tokens.js',
-  'fontdant/dist/library.js', 'fontdant/src/fontface.js', 'fontdant/src/typecheck.js', 'kitchen/src/store.js', 'kitchen/src/recipe.js',
-  'kitchen/src/standards.js', 'kitchen/src/pass.js', 'fontdant/src/emit.js', 'frosting/dist/frosting.css', 'fontdant/dist/fontdant.css'];
+// Fournée's default stylesheets, for the recipe book page.
+const FOURNEE_FILES = ['frosting/dist/frosting.css', 'fontdant/dist/fontdant.css'];
+// Fournée's panel: its own list says which files, in which order. Read on every request, so an update needs no change here.
+async function panelFiles() {
+  const l = JSON.parse(await readFile(join(fournee, 'delivery', 'panel-files.json'), 'utf8'));
+  return { list: { scripts: l.scripts.map((f) => f[1]), styles: l.styles.map((f) => f[1]) },
+    paths: new Map([...l.scripts, ...l.styles, ...l.extras].map(([from, name]) => [name, from])) };
+}
 
-if (!existsSync(join(fournee, 'kitchen', 'src', 'pass.js'))) {
-  console.error(`Fournée not found at ${fournee}. Set FOURNEE_HOME to its folder.`); process.exit(1);
+if (!existsSync(join(fournee, 'delivery', 'panel-files.json'))) {
+  console.error(`Fournée 1.8 or later not found at ${fournee}. Set FOURNEE_HOME to its folder.`); process.exit(1);
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -105,7 +109,28 @@ function validRecipe(r) {
 }
 async function lookState(dir) {
   return { recipe: await readJson(join(dir, 'recipe.json'), null), spacing: readSpacing(dir), spacingFields: SPACING_FIELDS,
-    hasPrev: existsSync(join(dir, 'recipe.prev.json')), accepted: await readJson(join(dir, 'accepted.json'), []) };
+    hasPrev: existsSync(join(dir, 'recipe.prev.json')), panel: Object.assign(await readJson(join(dir, 'panel.json'), {}), await readJson(SHARED, {})) };
+}
+// panel.json: what Fournée's panel keeps besides the published look (this computer only; not in git)
+const PANEL_KEYS = ['draft', 'favorites', 'type.draft', 'type.favorites', 'type.fonts', 'sprinkles.draft'];
+// saved palettes and type looks belong to the whole book, so every look offers them
+const SHARED = join(project, 'my-palettes.json'), SHARED_KEYS = ['favorites', 'type.favorites'];
+async function writePanel(dir, change) {
+  const mine = {}, shared = {};
+  for (const [k, v] of Object.entries(change)) (SHARED_KEYS.includes(k) ? shared : mine)[k] = v;
+  if (Object.keys(shared).length) await writeKeys(SHARED, shared);
+  if (Object.keys(mine).length) await writeKeys(join(dir, 'panel.json'), mine);
+}
+async function writeKeys(file, change) {
+  const now = Object.assign(await readJson(file, {}), change);
+  for (const k of Object.keys(now)) if (now[k] == null) delete now[k];
+  await writeFile(file, JSON.stringify(now, null, 2) + '\n');
+}
+const dropDrafts = (dir) => writePanel(dir, { draft: null, 'type.draft': null, 'sprinkles.draft': null });
+async function editPage() {
+  const page = await readFile(join(project, 'index.html'), 'utf8');
+  return page.replace('</head>', '  <link rel="stylesheet" href="/edit-panel.css">\n</head>')
+    .replace('</body>', '  <script src="/panel/load-panel.js"></script>\n  <script src="/quiet.js"></script>\n  <script src="/edit-panel.js"></script>\n</body>');
 }
 
 let busy = false;
@@ -125,18 +150,23 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   let path = url.pathname;
   // Addresses from before the recipe book (an editor tab left open from then) go to Plum Crumb
-  if (/^\/api\/(save|revert|accepted)$/.test(path)) path = '/api/look/plum-crumb/' + path.slice(5);
+  if (/^\/api\/(save|revert)$/.test(path)) path = '/api/look/plum-crumb/' + path.slice(5);
   else if (path === '/api/recipe') path = '/api/look/plum-crumb';
   else if (path.startsWith('/site/')) path = '/look/plum-crumb/' + path.slice(6);
   try {
     if (req.method === 'GET') {
       if (path === '/' || path === '/index.html') return sendFile(res, join(here, 'book.html'));
-      if (['/editor.js', '/editor.css', '/book.js'].includes(path)) return sendFile(res, join(here, path.slice(1)));
+      if (['/edit-panel.js', '/quiet.js', '/edit-panel.css', '/editor.css', '/book.js'].includes(path)) return sendFile(res, join(here, path.slice(1)));
       if (path.startsWith('/fournee/')) {
         const rel = path.slice('/fournee/'.length);
         if (FOURNEE_FILES.includes(rel)) return sendFile(res, join(fournee, rel));
         if (rel.startsWith('fontdant/fonts/')) { const f = inside(join(fournee, 'fontdant', 'fonts'), rel.slice('fontdant/fonts/'.length)); return f ? sendFile(res, f) : send(res, 404, 'Not found'); }
         return send(res, 404, 'Not found');
+      }
+      if (path.startsWith('/panel/')) {
+        const { list, paths } = await panelFiles(), name = path.slice('/panel/'.length);
+        if (name === 'panel-files.json') return json(res, 200, list);
+        return paths.has(name) ? sendFile(res, join(fournee, paths.get(name))) : send(res, 404, 'Not found');
       }
       if (path === '/api/looks') return json(res, 200, { looks: await listLooks() });
       let m = /^\/api\/look\/([^/]+)$/.exec(path);
@@ -153,7 +183,7 @@ const server = createServer(async (req, res) => {
         const rest = m[2] || '';
         if (rest === '') { res.writeHead(302, { Location: `/look/${m[1]}/` + url.search }); return res.end(); }
         if (rest === '/' || rest === '/index.html') return sendFile(res, join(project, 'index.html'));
-        if (rest === '/edit') return sendFile(res, join(here, 'editor.html'));
+        if (rest === '/edit') return send(res, 200, await editPage(), TYPES['.html']);
         if (rest.startsWith('/src/')) { const f = inside(join(dir, 'src'), rest.slice('/src/'.length)); return f ? sendFile(res, f) : send(res, 404, 'Not found'); }
         if (rest.startsWith('/assets/')) { const f = inside(join(dir, 'assets'), rest.slice('/assets/'.length)); return f ? sendFile(res, f) : send(res, 404, 'Not found'); }
       }
@@ -201,16 +231,16 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     });
 
-    // one look: save, revert, accepted warnings
-    const m = /^\/api\/look\/([^/]+)\/(save|revert|accepted)$/.exec(path);
+    // one look: publish, revert, spacing, and what the panel keeps
+    const m = /^\/api\/look\/([^/]+)\/(save|revert|spacing|panel|discard)$/.exec(path);
     const dir = m && lookDir(m[1]);
     if (!dir) return json(res, 404, { error: 'No such look.' });
     const RECIPE = join(dir, 'recipe.json'), PREV = join(dir, 'recipe.prev.json'), SP = join(dir, 'spacing.json'), SP_PREV = join(dir, 'spacing.prev.json');
-    if (m[2] === 'accepted') {
-      if (!Array.isArray(body) || !body.every((x) => typeof x === 'string' && x.length < 120)) return json(res, 400, { error: 'bad list' });
-      await writeFile(join(dir, 'accepted.json'), JSON.stringify(body, null, 2) + '\n');
-      return json(res, 200, { ok: true });
+    if (m[2] === 'panel') {
+      if (!Object.entries(body).every(([k, v]) => PANEL_KEYS.includes(k) && typeof v === 'string')) return json(res, 400, { error: 'That can’t be saved here.' });
+      await writePanel(dir, body); return json(res, 200, { ok: true });
     }
+    if (m[2] === 'discard') { await dropDrafts(dir); return json(res, 200, { ok: true }); }
     return await exclusive(res, async () => {
       if (m[2] === 'save') {
         const recipe = body && body.recipe;
@@ -220,15 +250,21 @@ const server = createServer(async (req, res) => {
         await copyFile(RECIPE, PREV);                                    // one level of undo
         await writeFile(RECIPE, JSON.stringify(recipe, null, 2) + '\n');
         await writeFile(SP_PREV, JSON.stringify(readSpacing(dir), null, 2) + '\n');
-        if (body.spacing) await writeFile(SP, JSON.stringify(cleanSpacing(body.spacing), null, 2) + '\n');
+        await dropDrafts(dir);
+      } else if (m[2] === 'spacing') {
+        await writeFile(SP, JSON.stringify(cleanSpacing(body.spacing), null, 2) + '\n');
       } else {
         if (!existsSync(PREV)) return json(res, 400, { error: 'There is no previous version to go back to.' });
+        const name = (await readJson(RECIPE, {})).name;
         const tmp = RECIPE + '.swap';                                    // swap, so Revert can itself be undone
         await rename(RECIPE, tmp); await rename(PREV, RECIPE); await rename(tmp, PREV);
+        const back = await readJson(RECIPE, null);                       // an older version may carry an older name: keep today's
+        if (back && name && back.name !== name) { back.name = name; await writeFile(RECIPE, JSON.stringify(back, null, 2) + '\n'); }
         if (existsSync(SP_PREV)) { const now = readSpacing(dir); await rename(SP_PREV, SP); await writeFile(SP_PREV, JSON.stringify(now, null, 2) + '\n'); }
+        await dropDrafts(dir);
       }
       const b = build(dir);
-      console.log(`${new Date().toLocaleTimeString()} ${m[1]} ${m[2] === 'save' ? 'saved' : 'reverted'}; build ${b.ok ? 'ok' : 'FAILED'}`);
+      console.log(`${new Date().toLocaleTimeString()} ${m[1]} ${m[2]}; build ${b.ok ? 'ok' : 'FAILED'}`);
       return json(res, b.ok ? 200 : 500, Object.assign({ ok: b.ok, log: b.log, error: b.ok ? undefined : 'The build failed. Details are below.' }, await lookState(dir)));
     });
   } catch (e) {

@@ -51,6 +51,12 @@ done
 echo ""
 echo "Note: HARD lines you've already decided to keep are expected. Anything new is worth a look."
 
+# The always-on recipe book keeps Fournée's build code in memory, so restart it to use the new version.
+AGENT="gui/$(id -u)/org.kfavkrs.fournee-looks-editor"
+if launchctl print "$AGENT" >/dev/null 2>&1; then
+  launchctl kickstart -k "$AGENT" && echo "Recipe book restarted. Reload any open editor page to see the new Fournée."
+fi
+
 echo ""
 echo "=== 3. Saving to GitHub ==="
 # Two repos share this folder: the public one (.git, kfavkrs/fournee-looks) and the private one

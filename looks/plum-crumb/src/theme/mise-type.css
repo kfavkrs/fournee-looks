@@ -173,4 +173,7 @@
   --fd-heading-xl-size: calc(1.875rem * var(--fd-scaling));
   --fd-heading-xl-weight: 400;
   --fd-heading-xl-leading: 1.5;
+  --fd-heading-sm-tracking: 0;
+  --fd-body-sm-tracking: -0.05em;
+  --fd-eyebrow-lower-size: calc(0.9375rem * var(--fd-scaling));
 }

@@ -26,15 +26,15 @@
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--fr-bg); color: var(--fr-text); }
     .wrap { max-width: 60rem; margin: 0 auto; padding: 0 1rem; }
-    nav { border-bottom: 1px solid var(--fr-border); }
-    nav .wrap { display: flex; gap: 1.5rem; align-items: center; padding-block: 1rem; flex-wrap: wrap; }
-    nav a { color: var(--fr-text); text-decoration: none; }
-    nav .brand:not([hidden]) { display: block; height: 2.5rem; width: auto; }
-    nav a.here { color: var(--fr-accent-text); text-decoration: underline; text-underline-offset: 0.3em; }
-    header { padding-block: var(--sp-header-top, 3rem) var(--sp-section, 2rem); }
-    header p { margin: 0 0 0.5rem; }
-    header h1 { margin: 0 0 var(--sp-under-title, 1rem); }
-    header .hero { margin-bottom: var(--sp-under-hero, 1.5rem); }
+    body > nav { border-bottom: 1px solid var(--fr-border); }
+    body > nav .wrap { display: flex; gap: 1.5rem; align-items: center; padding-block: 1rem; flex-wrap: wrap; }
+    body > nav a { color: var(--fr-text); text-decoration: none; }
+    body > nav .brand:not([hidden]) { display: block; height: 2.5rem; width: auto; }
+    body > nav a.here { color: var(--fr-accent-text); text-decoration: underline; text-underline-offset: 0.3em; }
+    main > header { padding-block: var(--sp-header-top, 3rem) var(--sp-section, 2rem); }
+    main > header p { margin: 0 0 0.5rem; }
+    main > header h1 { margin: 0 0 var(--sp-under-title, 1rem); }
+    main > header .hero { margin-bottom: var(--sp-under-hero, 1.5rem); }
     .lede { color: var(--fr-muted); max-width: var(--fd-body-measure); margin: 0; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: var(--sp-cards, 1rem); margin-bottom: var(--sp-section, 2rem); }
     .card { background: var(--fr-surface); border: 1px solid var(--fr-border); border-radius: 0.75rem; padding: var(--sp-card-padding, 1.5rem); }
@@ -42,7 +42,7 @@
     .card .fd-heading { margin-bottom: var(--sp-under-heading, 0.5rem); }
     .card .fd-heading-lg { margin-bottom: var(--sp-under-heading-lg, 0.5rem); }
     .card .fd-heading-md { margin-bottom: var(--sp-under-heading-md, 0.5rem); }
-    .card .fd-eyebrow, header .fd-eyebrow { margin-bottom: var(--sp-under-eyebrow, 0.5rem); }
+    .card .fd-eyebrow, main > header .fd-eyebrow { margin-bottom: var(--sp-under-eyebrow, 0.5rem); }
     .card p { margin: 0 0 var(--sp-paragraph, 1rem); }
     .muted { color: var(--fr-muted); }
     .fd-eyebrow { color: var(--fr-accent-text); }
@@ -61,7 +61,7 @@
     .btn { background: var(--fr-button); color: var(--fr-button-text); border: 0; border-radius: 0.5rem; padding: 0.6rem 1.1rem; cursor: pointer; }
     .btn--ghost { background: transparent; color: var(--fr-accent-text); border: 1px solid var(--fr-border); }
     input.fd-ui--input { width: 100%; padding: 0.6rem 0.75rem; margin-bottom: 1rem; border: 1px solid var(--fr-border); border-radius: 0.5rem; background: var(--fr-bg); color: var(--fr-text); }
-    label { display: block; margin-bottom: 0.25rem; }
+    main label { display: block; margin-bottom: 0.25rem; }
     .row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
     .status { list-style: none; margin: 0; padding: 0; }
     .status li { display: flex; align-items: center; gap: 0.6rem; }
@@ -76,7 +76,7 @@
     .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
     .legend i { width: 0.75rem; height: 0.75rem; border-radius: 0.2rem; display: inline-block; }
     pre.fd-mono-block { background: var(--fr-bg); border: 1px solid var(--fr-border); border-radius: 0.5rem; padding: 0.75rem 1rem; overflow-x: auto; margin: 0; }
-    footer { border-top: 1px solid var(--fr-border); padding-block: 1.5rem 3rem; }
+    body > footer { border-top: 1px solid var(--fr-border); padding-block: 1.5rem 3rem; }
   </style>
   <!-- Per-look extras (hand-written, not built): looks/<slug>/src/look.css. Colours as --fr-* roles only. -->
   <link rel="stylesheet" href="src/look.css">

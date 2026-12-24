@@ -6,7 +6,7 @@ shows every text style and colour role.
 
 Built with Fournée: this project doesn't change Fournée, it reads it from a clone beside this folder (`../fournee`).
 
-![The look editor: the sample page on the left, Checks, Fonts, Text styles, Spacing and Colours on the right](docs/editor.png)
+![The look editor: the sample page on the left, Fournée's panel on the right](docs/editor.png)
 
 ![The Plum Crumb sample page with the style labels switched off](docs/sample-page.png)
 
@@ -14,21 +14,20 @@ Built with Fournée: this project doesn't change Fournée, it reads it from a cl
 
 - **Recipe book** (http://127.0.0.1:4747/): every look as a card with its preview, fonts and colours.
   New, New from this, Rename, Delete (moves the look to `looks/_deleted/`).
-- **Look editor**: the sample page on the left updates as you change things on the right:
-  - **Checks**: Fournée's accessibility pass, in plain words. Problems (round dot) should be fixed; warnings (diamond)
-    can be **Accept**ed if they're on purpose. Click one to jump to the control that causes it.
-  - **Fonts**: the three font slots. **Text styles**: font, weight, size, line spacing, letter spacing, ALL CAPS and
-    italic for each style. **Spacing**: white space on the page. **Colours**: picker, hex and live contrast.
-  - Each section folds open and shut (remembered); **Open all / Close all** at the top.
-  - **Save** writes the look and rebuilds it, keeping the previous version. **Revert** swaps back to it.
+- **Look editor**: the sample page with Fournée's own four steps beside it (Frosting, Fontdant, Spec, Expo), plus
+  Spacing, each a closed toggle; opening one closes the others. The panel is read straight from `../fournee`, so updating
+  Fournée updates the editor. `tools/editor/quiet.js` only rearranges it into toggles.
+  - **Publish** writes the look and rebuilds it, keeping the previous version. **More** has Hold to compare, Discard and Revert.
+  - **My Palettes** are shared by every look (`my-palettes.json`, on this computer only).
+  - **Spacing** (white space on the page) isn't part of Fournée, so it has its own Save.
 - **Sample page**: one page that uses every role. A **Style labels** switch shows or hides the "Style:" notes.
 
-Plum Crumb uses tight (negative) letter spacing on purpose, so its Checks show 3 problems. That's a taste choice for
+Plum Crumb uses tight (negative) letter spacing on purpose, so Expo shows a failing check. That's a taste choice for
 this look, not something Fournée recommends.
 
 ## Run it
 
-Needs Node.js 20+ and a clone of Fournée next to this folder:
+Needs Node.js 20+ and a clone of Fournée 1.8 or later next to this folder:
 
 ```sh
 git clone https://github.com/fournee/fournee.git
@@ -44,7 +43,7 @@ saving the changes to GitHub.
 ## Files
 
 - `looks/<name>/`: one folder per look.
-  - `recipe.json` the look (a Fournée recipe), `spacing.json` its spacing, `accepted.json` its accepted warnings,
+  - `recipe.json` the look (a Fournée recipe), `spacing.json` its spacing, `accepted.json` warnings accepted in the old editor (not used now),
     `*.prev.json` the version before the last save.
   - `src/`: built by `tools/build-look.mjs`; don't edit by hand. `src/theme/` is Fournée's output;
     `src/spacing.css` is this project's addition; `src/look.css` holds hand-written

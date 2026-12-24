@@ -2,3 +2,6 @@
 node_modules/
 .env
 .git-private/
+# drafts, saved palettes and added fonts from the editor: this computer only
+looks/*/panel.json
+my-palettes.json
