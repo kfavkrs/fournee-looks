@@ -1,0 +1,8 @@
+/* Seattle Unity: per-look extras on top of the sample page. Hand-written; build-look.mjs doesn't touch this file.
+   Colours are --fr-* roles only (no hex). */
+
+/* Eyebrows in the teal accent (Dark Cyan) instead of accent-text (Unity Green) */
+.fd-eyebrow { color: var(--fr-accent); }
+
+/* Soft, slight Verdigris glow around the card edges */
+.card { box-shadow: 0 0 0.75rem color-mix(in srgb, var(--fr-border) 35%, transparent); }
