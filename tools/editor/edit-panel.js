@@ -19,9 +19,9 @@
     '<div class="look-quiet" data-steps></div>' +
     '<section class="look-spacing" data-spacing hidden><div data-fields></div>' +
     '<button type="button" class="fr-btn" data-spsave disabled>Save Spacing</button></section>' +
-    '<div class="look-foot" data-foot hidden><details class="look-more" data-more><summary>More</summary><div class="look-more__menu">' +
-    '<button type="button" data-discard disabled title="Throw away changes you haven\'t published">Discard Changes</button>' +
-    '<button type="button" data-revert disabled title="Swap back to the version before your last Publish">Revert to Last Version</button></div></details></div></div>';
+    '<div class="look-foot" data-foot hidden>' +
+    '<button type="button" data-discard disabled title="Throw away changes you haven\'t published">Discard</button>' +
+    '<button type="button" data-revert disabled title="Swap back to the version before your last Publish">Revert</button></div></div>';
   document.body.appendChild(drawer);
   var $ = function (s) { return drawer.querySelector(s); };
 
@@ -159,7 +159,7 @@
   }).then(function () {
     // the panel now paints the whole look; the built files would hide a setting put back to its default
     document.querySelectorAll('link[href*="mise-color.css"], link[href*="mise-type.css"]').forEach(function (l) { l.disabled = true; });
-    LookQuiet.arrange($('[data-steps]'), steps, { spacing: $('[data-spacing]'), foot: $('[data-foot]'), more: $('.look-more__menu'), palettes: palettes });
+    LookQuiet.arrange($('[data-steps]'), steps, { spacing: $('[data-spacing]'), foot: $('[data-foot]'), palettes: palettes });
     try { var note = sessionStorage.getItem('editor.note'); if (note) { say(note); sessionStorage.removeItem('editor.note'); } } catch (e) { /* no note */ }
     refreshHead(); html.setAttribute('data-editor-ready', '');
   }).catch(function (e) { say('Couldn\'t open the editor: ' + e.message, true); });

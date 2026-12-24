@@ -145,6 +145,48 @@
     });
   }
 
+  /* Size and Styles: Fine-tune's parts as toggles of their own. Fontdant redraws the insides of [data-dials] and
+     [data-styles] on every change, so those two stay whole and CSS shows or hides what is in them. */
+  function sizes(fine) {
+    if (!fine) return null;
+    var dials = fine.querySelector('[data-dials]'), styles = fine.querySelector('[data-styles]'); if (!dials || !styles) return null;
+    var wrap = make('div', 'look-type'), btns = {};
+    [['scale', 'Whole Scale', 'The size of every text step, from smallest to largest'], ['weights', 'Font Weights', 'How thick the letters are for regular, emphasis, title, bold and display']].forEach(function (x) {
+      var b = make('button', 'look-tog__btn'); b.type = 'button'; b.textContent = x[1]; b.title = x[2]; b.setAttribute('data-sec', x[0]); b.setAttribute('aria-expanded', 'false');
+      b.addEventListener('click', function () { show(x[0], b.getAttribute('aria-expanded') !== 'true'); });
+      wrap.appendChild(b); btns[x[0]] = b;
+    });
+    function show(id, on) { btns[id].setAttribute('aria-expanded', String(on)); wrap.classList.toggle('show-' + id, on); }
+    var one = make('details', 'look-tog look-one', '<summary>One Style</summary><div class="look-tog__body"></div>');
+    var notes = make('details', 'look-tog look-notes', '<summary>Readability Notes</summary><div class="look-tog__body"></div>');
+    fine.parentNode.insertBefore(wrap, fine); wrap.appendChild(dials); one.lastChild.appendChild(styles); wrap.appendChild(one); wrap.appendChild(notes);
+    fine.open = false; fine.hidden = true;
+    fine.addEventListener('toggle', function () {   // Fournée opening Fine-tune by itself (a Fix link): open what was in it
+      if (!fine.open) return;
+      fine.open = false; one.open = true; show('scale', true); show('weights', true);
+    });
+
+    /* the type checks cover every style, not just the one picked above them, so they get their own place and plainer words.
+       A check this doesn't know is shown in Fournée's words. */
+    var SAY = {
+      'Tracking sign': ['Letters set close together on small text (under 20px)', /^(\S+) -(\S+?)em @ (\S+)px$/, function (m) { return m[1] + ': −' + m[2] + ' em at ' + m[3] + 'px'; }],
+      'Leading bands': ['Line spacing outside the usual range', /^(\S+) leading (\S+) outside (\S+)$/, function (m) { return m[1] + ': ' + m[2] + ' (usually ' + m[3] + ')'; }]
+    };
+    function draw() {
+      dials.querySelectorAll('[data-weight="emph"]').forEach(function (i) { var t = i.parentNode.querySelector('span'); if (t.textContent !== 'emphasis') t.textContent = 'emphasis'; });
+      var body = notes.lastChild, list = styles.querySelectorAll('.fd-styles__checks li'); body.textContent = ''; notes.hidden = !list.length;
+      list.forEach(function (li) {
+        var t = li.textContent, i = t.indexOf(': '), say = SAY[i < 0 ? t : t.slice(0, i)], h = make('p', 'look-notes__h'), ul = make('ul');
+        h.textContent = say ? say[0] : i < 0 ? t : t.slice(0, i); body.appendChild(h);
+        if (i >= 0) t.slice(i + 2).split('; ').forEach(function (x) { var m = say && x.match(say[1]), row = make('li'); row.textContent = m ? say[2](m) : x; ul.appendChild(row); });
+        if (ul.children.length) body.appendChild(ul);
+      });
+    }
+    new MutationObserver(draw).observe(styles, { childList: true });
+    new MutationObserver(draw).observe(dials, { childList: true });
+    draw();
+  }
+
   function arrange(box, steps, ours) {
     var $ = function (s) { return box.querySelector(s); }, heads = {}, bodies = {}, clicked = false;
     var frost = $('[data-body="frosting"]'), fr = $('.fr-pal'), fd = $('.fd-pal'), ctl = $('.fd-pal__controls'), col = null;
@@ -156,10 +198,16 @@
     group(fd, [['[data-cards]', 'Presets'], ['[data-pick]', 'Fonts']], '.fd-pal__grid, [data-addbox]');
     if (fd && ctl) { var grid = $('.fd-pal__grid'); if (grid) fd.appendChild(grid); var add = $('[data-addbox]'); if (add) fd.appendChild(add); }   // after the toggles
     group(ctl, [['[data-scaling]', 'Size and Styles']], '[data-flash], [data-notes]');
+    sizes($('[data-fine]'));
+    // Spacing: the last toggle under Fontdant. Its events stay in it, so Fontdant doesn't take them for its own.
+    var space = make('details', 'look-tog', '<summary>Spacing</summary><div class="look-tog__body"></div>'), last = ctl && ctl.querySelector(':scope > details.look-tog:last-of-type');
+    space.lastChild.appendChild(ours.spacing); ours.spacing.hidden = false;
+    if (last) last.after(space); else $('[data-body="fontdant"]').appendChild(space);
+    ['click', 'input', 'change', 'keydown'].forEach(function (t) { space.addEventListener(t, function (e) { e.stopPropagation(); }); });
     group($('.mise-expo'), [], '[data-handoffslot]');
     var hand = $('[data-handoffslot]'); if (hand) hand.parentNode.appendChild(hand);
 
-    /* the steps as four toggles, plus Spacing; opening one closes the others */
+    /* the steps as four toggles; opening one closes the others */
     function open(id) {
       Object.keys(heads).forEach(function (k) { heads[k].setAttribute('aria-expanded', String(k === id)); bodies[k].toggleAttribute('data-on', k === id); });
       if (id) { var h = heads[id], sc = box.closest('.look-drawer__scroll'), y = h.getBoundingClientRect().top - sc.getBoundingClientRect().top; if (y < 0) sc.scrollTop += y; }
@@ -175,7 +223,6 @@
     }
     var shell = $('.mise-shell');
     KitchenSteps.STEPS.forEach(function (st, i) { head(st.id, st.label, $('[data-body="' + st.id + '"]'), i + 1); heads[st.id].title = st.tip; });
-    shell.appendChild(ours.spacing); ours.spacing.hidden = false; head('spacing', 'Spacing', ours.spacing);
     // Fournée switching steps by itself (Next, a Fix link, Review in Expo): open that step, and what it points at
     new MutationObserver(function () {
       if (clicked) { clicked = false; return; }
@@ -190,14 +237,13 @@
       }, 0);
     });
 
-    /* the foot: Publish, and everything occasional under More */
+    /* the foot: Compare, Discard, Revert, Publish */
     var tools = $('.mise-steps__tools'), sheet = $('[data-pubsheet]'), peek = $('[data-peekbtn]');
     shell.appendChild(ours.foot); ours.foot.hidden = false;
-    if (peek) ours.more.insertBefore(peek, ours.more.firstChild);
+    if (peek) { peek.textContent = 'Compare'; ours.foot.insertBefore(peek, ours.foot.firstChild); }
     if (tools) ours.foot.appendChild(tools);
     if (sheet) ours.foot.appendChild(sheet);
     if (sheet) sheet.addEventListener('click', function (e) { if (e.target.closest('[data-pubreview]')) { var c = $('.mise-expo > details.look-tog'); if (c) c.open = true; } });
-    document.addEventListener('click', function (e) { var m = ours.more.parentNode; if (m.open && !m.contains(e.target)) m.open = false; });
     box.classList.add('is-arranged');
   }
   window.LookQuiet = { arrange: function (box, steps, ours) { try { arrange(box, steps, ours); } catch (e) { console.error('Quiet layout:', e); ours.spacing.hidden = ours.foot.hidden = false; } } };
