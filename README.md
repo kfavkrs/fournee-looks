@@ -14,12 +14,12 @@ Built with Fournée: this project doesn't change Fournée, it reads it from a cl
 
 - **Recipe book** (http://127.0.0.1:4747/): every look as a card with its preview, fonts and colours.
   New, New from this, Rename, Delete (moves the look to `looks/_deleted/`).
-- **Look editor**: the sample page with Fournée's own four steps beside it (Frosting, Fontdant, Spec, Expo), plus
-  Spacing, each a closed toggle; opening one closes the others. The panel is read straight from `../fournee`, so updating
+- **Look editor**: the sample page with Fournée's own four steps beside it (Frosting, Fontdant, Spec, Expo),
+  each a closed toggle; opening one closes the others. The panel is read straight from `../fournee`, so updating
   Fournée updates the editor. `tools/editor/quiet.js` only rearranges it into toggles.
-  - **Publish** writes the look and rebuilds it, keeping the previous version. **More** has Hold to compare, Discard and Revert.
+  - **Publish** writes the look and rebuilds it, keeping the previous version. Beside it: Compare (hold it), Discard and Revert.
   - **My Palettes** are shared by every look (`my-palettes.json`, on this computer only).
-  - **Spacing** (white space on the page) isn't part of Fournée, so it has its own Save.
+  - **Spacing** (white space on the page) is the last toggle under Fontdant. It isn't part of Fournée, so it has its own Save.
 - **Sample page**: one page that uses every role. A **Style labels** switch shows or hides the "Style:" notes.
 
 Plum Crumb uses tight (negative) letter spacing on purpose, so Expo shows a failing check. That's a taste choice for
