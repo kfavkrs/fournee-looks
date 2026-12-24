@@ -38,13 +38,13 @@
       var b = make('button', 'look-tog__btn'); b.type = 'button'; b.textContent = label; b.setAttribute('data-sec', id); b.setAttribute('aria-expanded', 'false');
       b.addEventListener('click', function () { show(id, b.getAttribute('aria-expanded') !== 'true'); }); wrap.appendChild(b); return b;
     }
-    var secs = { other: section('other', 'Status and Chart Colours'), calc: section('calc', 'Calculated Colours') };
+    var secs = { other: section('other', 'Status and Chart Colours'), tag: section('tag', 'Tag Colours'), calc: section('calc', 'Calculated Colours') };
     function show(id, on) { secs[id].setAttribute('aria-expanded', String(on)); wrap.classList.toggle('show-' + id, on); }
     function dress() {
       sw.querySelectorAll('.fr-sw').forEach(function (row) {
         if (row.hasAttribute('data-grp')) return;
         var k = row.querySelector('[data-k]').getAttribute('data-k');
-        row.setAttribute('data-grp', row.querySelector('.fr-sw__calc') ? 'calc' : core[k] ? 'main' : 'other');
+        row.setAttribute('data-grp', row.querySelector('.fr-sw__calc') ? 'calc' : core[k] ? 'main' : k.indexOf('tag-') === 0 ? 'tag' : 'other');
         if (!row.querySelector('[data-gtoggle]')) return;
         var b = make('button', 'look-tog__btn look-grad'), on = row.classList.contains('has-fill'); b.type = 'button';
         b.textContent = on ? 'Gradient' : ''; b.title = 'Gradient'; b.setAttribute('aria-label', 'Gradient for ' + k + (on ? ', on' : '')); b.setAttribute('aria-expanded', String(!!open[k])); row.classList.toggle('is-open', !!open[k]);
@@ -57,7 +57,7 @@
     sw.addEventListener('click', function (e) {
       if (e.target.closest('[data-k]')) setTimeout(function () { var h = document.querySelector('.fr-pick__harm[aria-pressed="false"]'); if (h) h.click(); }, 0);
     });
-    return { all: function () { show('other', true); show('calc', true); } };
+    return { all: function () { show('other', true); show('tag', true); show('calc', true); } };
   }
 
   /* My Palettes: a name box beside Save, and Rename under each palette (Fournée redraws the cards, so it's put back) */
@@ -85,12 +85,73 @@
     new MutationObserver(dress).observe(favs, { childList: true }); dress();
   }
 
+  /* Build Around a Colour: two choices applied after Fournée's own Build (OKLCH, the same colour wheel as its picker).
+     muted: chart and status colours get the accent's own strength (chroma) in place of Fournée's fixed one. A near-grey
+       accent still leaves enough colour to tell ok from bad.
+     penta: the four chart colours take the other four hues of a pentadic set: the accent's hue + 72, 144, 216 and 288 degrees.
+     mix: "My Mix", the plum palette's own chart colours kept as a recipe (MIX): how far round from the accent, how strong
+       next to it, how light. The last one is a close relative of the accent; if it would blend in, it goes further round
+       and clearly darker or lighter. It sets its own strengths, so muted then only changes the status colours.
+     Lightness moves only as far as it must to stay 3:1 on the background and cards. */
+  var STATUS = ['ok', 'warn', 'bad'], SERIES = ['series-1', 'series-2', 'series-3', 'series-4'], LEAST = 0.05;
+  var MIX = [{ h: 269.2, c: 0.505, l: 0.624 }, { h: 249.5, c: 0.486, l: 0.362 }, { h: 99.2, c: 0.964, l: 0.552 }, { h: 35.5, c: 0.719, l: 0.584 }];
+  function rebuilt(d, want) {
+    var F = FrostingFills, C = FrostingColor, out = Object.assign({}, d), A = F.oklch(d.accent);
+    function reads(h) { return C.contrast(h, d.bg) >= 3 && C.contrast(h, d.surface) >= 3; }
+    function near(l, c, h) {   // the closest lightness that reads; as strong as asked, or as a screen can show there
+      for (var i = 0; i <= 100; i++) {
+        var tries = [l - i / 100, l + i / 100];
+        for (var j = 0; j < 2; j++) {
+          if (tries[j] < 0 || tries[j] > 1) continue;
+          var x = F.inGamut([tries[j], c, h % 360]).toUpperCase(); if (reads(x)) return x;
+        }
+      }
+      return null;
+    }
+    function apart(x) { var p = F.oklab(x), q = F.oklab(d.accent); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
+    if (want.mix) MIX.forEach(function (m, n) {
+      var c = Math.max(0.045, A[1] * m.c), l = C.isDark(d.bg) ? 1.2 - m.l : m.l, x = near(l, c, A[2] + m.h);   // dark page: light and deep swap
+      if (n === 3 && x && apart(x) < 0.1) {
+        var two = [near(A[0] - 0.17, c, A[2] + 50), near(A[0] + 0.17, c, A[2] + 50)].filter(Boolean);
+        x = two.sort(function (a, b) { return apart(b) - apart(a); })[0] || x;
+      }
+      if (x) out[SERIES[n]] = x;
+    });
+    (want.muted ? STATUS : []).concat(!want.mix && (want.muted || want.penta) ? SERIES : []).forEach(function (k) {
+      var o = F.oklch(d[k]), n = SERIES.indexOf(k), chroma = want.muted ? Math.max(LEAST, A[1]) : o[1];
+      var hue = want.penta && n >= 0 ? (A[2] + 72 * (n + 1)) % 360 : o[2];
+      out[k] = near(o[0], chroma, hue) || d[k];
+    });
+    return out;
+  }
+  function buildChoices(box, steps) {
+    var acts = box.querySelector('.fr-build__acts'); if (!acts) return;
+    function choice(label, tip, key, first) {
+      var l = make('label', 'look-match', '<input type="checkbox"> ' + label), on = l.firstChild; l.title = tip;
+      try { var was = localStorage.getItem(key); on.checked = was ? was === 'on' : first; } catch (e) { on.checked = first; }
+      on.addEventListener('change', function () { try { localStorage.setItem(key, on.checked ? 'on' : 'off'); } catch (e) { /* not remembered */ } });
+      acts.parentNode.insertBefore(l, acts); return on;
+    }
+    var muted = choice('Match how muted the colours are', 'Chart and ok / warning / bad colours come out as soft or as strong as your accent', 'editor.matchmuted', true);
+    var penta = choice('Pentadic chart colours', 'Your accent and the four chart colours sit evenly around the colour wheel, 72° apart', 'editor.pentadic', false);
+    var mix = choice('My Mix chart colours', 'The chart colours of your plum palette, as a recipe: a soft and a deep partner, a contrast and a close relative of your accent', 'editor.mymix', false);
+    [[penta, mix], [mix, penta]].forEach(function (p) {   // one way of choosing chart colours at a time
+      p[0].addEventListener('change', function () { if (p[0].checked && p[1].checked) { p[1].checked = false; p[1].dispatchEvent(new Event('change')); } });
+    });
+    // runs after Fournée's own Build, which has already put the new colours on the page
+    box.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-build]') || !(muted.checked || penta.checked || mix.checked)) return;
+      steps.frosting().setDraft(rebuilt(JSON.parse(JSON.stringify(steps.frosting().draft())), { muted: muted.checked, penta: penta.checked, mix: mix.checked }), 'Built around your colours');
+    });
+  }
+
   function arrange(box, steps, ours) {
     var $ = function (s) { return box.querySelector(s); }, heads = {}, bodies = {}, clicked = false;
     var frost = $('[data-body="frosting"]'), fr = $('.fr-pal'), fd = $('.fd-pal'), ctl = $('.fd-pal__controls'), col = null;
     group(fr, [['[data-grid]', 'Presets'], ['[data-favs]', 'My Palettes'], ['[data-swatches]', 'My Colours'], ['[data-pins]', 'Build Around a Colour']], '[data-flash], [data-badge], [data-extras]');
     palettes($('[data-favs]'), $('.fr-pal [data-favs]') && $('[data-favs]').parentNode.querySelector('[data-fav]'), ours.palettes);
     var flash = $('.fr-pal [data-flash]'); if (flash) flash.hidden = true;   // the new palette showing up says it; errors still show (CSS)
+    buildChoices(box, steps);
     col = colours($('[data-swatches]'));
     group(fd, [['[data-cards]', 'Presets'], ['[data-pick]', 'Fonts']], '.fd-pal__grid, [data-addbox]');
     if (fd && ctl) { var grid = $('.fd-pal__grid'); if (grid) fd.appendChild(grid); var add = $('[data-addbox]'); if (add) fd.appendChild(add); }   // after the toggles
