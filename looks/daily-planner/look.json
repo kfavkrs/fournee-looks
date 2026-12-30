@@ -1,9 +1,9 @@
 {
   "name": "Daily Planner",
   "standalone": true,
-  "about": "Not built with Fournée. A half-letter daily page based on the Hobonichi dailies: 4.7 mm grid (Hobonichi's 3.7 mm + 1 mm), date header with week of the year and week of the quarter, month colour bar on the right, two columns of notes, a fold-out half-width sheet for the time of day, month at a glance in the bottom right, and the Outline look's toggles and grips. Prints at true size.",
+  "about": "Not built with Fournée. A half-letter daily page based on the Hobonichi dailies: 4.7 mm grid (Hobonichi's 3.7 mm + 1 mm), date header with week of the year and week of the quarter, month colour bar on the right, two columns of notes, a fold-out half-width schedule that folds at the crease, month at a glance in the bottom right, and the Outline look's toggles and grips. Prints at true size.",
   "online": "https://claude.ai/artifact/ChEnpDUxaooe4P3TT6wugB",
   "preview": "index.html",
-  "fonts": { "Header": "Belleza", "Text": "Bellefair", "Buttons": "Josefin Sans" },
+  "fonts": { "Everything": "Josefin Sans" },
   "colors": { "table": "#E9E4DD", "paper": "#FFFEFC", "text": "#161513", "months (Jan to Dec)": ["#0A3D62", "#D9162B", "#3F958A", "#6F9A3E", "#D77F9B", "#B27C0C", "#E0703C", "#C2453E", "#A9772F", "#BF5A22", "#7D4A5B", "#1F6B4F"] }
 }

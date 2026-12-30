@@ -3,13 +3,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Planner</title>
-<meta name="claude:search" content="A daily planner page on fine graph paper, in the spirit of a Japanese one-page-a-day techo. Shows the date, week of the year and week of the quarter across the top, notes with nested toggles, a fold-away time of day column, a month at a glance and a colour bar for the month. Half-letter size, made to print.">
+<meta name="claude:search" content="A daily planner page on fine graph paper, in the spirit of a Japanese one-page-a-day techo. Shows the date, week of the year and week of the quarter across the top, notes with nested toggles, a fold-out schedule, a month at a glance and a colour bar for the month. Half-letter size, made to print.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bellefair&family=Belleza&family=Josefin+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;600&display=swap">
 <style>
   /* Layout: one half-letter sheet (5.5 × 8.5 in) of graph paper, with a fold-out sheet half as wide on its right for
-     the time of day. Everything is measured in --u, one grid square: 4.7 mm in print (Hobonichi's 3.7 mm + 1 mm),
+     the schedule. Everything is measured in --u, one grid square: 4.7 mm in print (Hobonichi's 3.7 mm + 1 mm),
      larger on screen. Main grid: 26 squares wide and 43 tall plus a month colour bar one square wide; the header
      takes 3 rows, then two columns of notes 13 squares wide, with the month at a glance at the foot of the right one.
      Fold-out: 13 squares wide, its rows in line with the page. Folded away, only the edge of the paper shows.
@@ -21,8 +21,8 @@
     --table: #E9E4DD; --paper: #FFFEFC; --ink: #161513; --line: var(--ink); --bg: var(--paper);
     --faint: rgba(22, 21, 19, 0.45);
     --grid: color-mix(in srgb, var(--month) 17%, transparent); --hour: color-mix(in srgb, var(--month) 50%, transparent);   /* the squares are a faint tint of the month's colour */
-    --face-title: "Belleza", "Optima", "Candara", sans-serif;
-    --face-text: "Bellefair", "Cormorant Garamond", Georgia, serif;
+    --face-title: "Josefin Sans", "Futura", "Century Gothic", sans-serif;
+    --face-text: "Josefin Sans", "Futura", "Century Gothic", sans-serif;
     --face-ui: "Josefin Sans", "Futura", "Century Gothic", sans-serif;
     --indent: var(--u);
   }
@@ -51,27 +51,27 @@
   }
   .page::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: var(--u); background: var(--month); }
 
-  /* header: year, month, day, day of week, then the two week counts, right across the page */
-  header { position: relative; height: calc(var(--u) * 3); display: flex; align-items: baseline; justify-content: space-between; font-family: var(--face-title); line-height: calc(var(--u) * 3); padding: 0 calc(var(--u) * 0.35); border-bottom: 2px solid var(--month); color: var(--month); white-space: nowrap; }
-  h1 { margin: 0; font: inherit; display: contents; }
-  h1 span { font-size: calc(var(--u) * 1.4); }
-  h1 #d-year { font-size: calc(var(--u) * 1.05); }
-  h1 #d-day { font-size: calc(var(--u) * 2.5); }
-  .weeks { font-size: calc(var(--u) * 0.72); line-height: var(--u); text-align: right; align-self: flex-end; padding-bottom: calc(var(--u) * 0.3); }
-  .weeks span { display: block; }
+  /* header, all one size: year: week | weekday, month/day | quarter: week. The weekday is short, in spaced-out capitals as tall as the numbers */
+  header { position: relative; height: calc(var(--u) * 3); display: flex; align-items: baseline; justify-content: space-between; font-family: var(--face-title); font-size: calc(var(--u) * 1.2); line-height: calc(var(--u) * 3); padding: 0 calc(var(--u) * 0.35); border-bottom: 2px solid var(--month); color: var(--month); white-space: nowrap; }
+  h1 { margin: 0; font: inherit; }
+  header i { font-style: normal; opacity: 0.45; }
+  #d-weekday { font-size: 0.92em; letter-spacing: 0.36em; }
 
   .day { position: relative; min-height: calc(var(--u) * 40); cursor: text; }
   .day::before { content: ""; position: absolute; left: calc(var(--u) * 13); top: 0; bottom: 0; border-left: 1px solid var(--hour); }   /* between the two columns */
   .month { position: absolute; right: 0; bottom: 0; z-index: 1; width: calc(var(--u) * 8); height: calc(var(--u) * 8); cursor: default; }
 
-  /* time of day: a fold-out sheet half the width of the page; folded, just the edge of the paper shows */
+  /* schedule: a fold-out sheet half the width of the page; click the crease to fold it; folded, just the edge of the paper shows */
   .edge { flex: none; align-self: stretch; width: calc(var(--u) * 1); margin: calc(var(--u) * 0.12) 0; padding: calc(var(--u) * 1.9) 0 0; border: 0; border-radius: 0 2px 2px 0; cursor: pointer; color: var(--month);
     background: linear-gradient(to right, rgba(40, 32, 20, 0.28), rgba(40, 32, 20, 0.06) 35%, transparent 60%, rgba(40, 32, 20, 0.05)), var(--paper);
     box-shadow: 1px 0 0 rgba(40, 32, 20, 0.14), 2px 0 0 var(--paper), 3px 0 0 rgba(40, 32, 20, 0.14), 6px 6px 18px rgba(40, 32, 20, 0.12);
     font: calc(var(--u) * 0.6)/var(--u) var(--face-title); writing-mode: vertical-rl; text-align: start; transition: width 0.15s ease; }
   .edge:hover { width: calc(var(--u) * 1.25); }
+  .crease { position: absolute; z-index: 2; top: 0; bottom: 0; left: calc(var(--u) * -0.9); width: calc(var(--u) * 1.8); cursor: pointer; opacity: 0; transition: opacity 0.15s ease;   /* wider than it looks, so it is easy to hit */
+    background: linear-gradient(to right, transparent 25%, rgba(40, 32, 20, 0.14) 50%, rgba(40, 32, 20, 0.2) 50%, transparent 85%); }
+  .crease:hover { opacity: 1; }
   .out .edge { display: none; }
-  .flap { display: none; flex: none; width: calc(var(--u) * 14.86); padding: calc(var(--u) * 1.47) calc(var(--u) * 0.93); background: linear-gradient(to right, rgba(40, 32, 20, 0.13), rgba(40, 32, 20, 0.03) 3%, transparent 7%), var(--paper); box-shadow: 0 1px 2px rgba(40, 32, 20, 0.1), 0 10px 32px rgba(40, 32, 20, 0.12); transform-origin: left; }
+  .flap { display: none; position: relative; flex: none; width: calc(var(--u) * 14.86); padding: calc(var(--u) * 1.47) calc(var(--u) * 0.93); background: linear-gradient(to right, rgba(40, 32, 20, 0.13), rgba(40, 32, 20, 0.03) 3%, transparent 7%), var(--paper); box-shadow: 0 1px 2px rgba(40, 32, 20, 0.1), 0 10px 32px rgba(40, 32, 20, 0.12); transform-origin: left; }
   .out .flap { display: block; }
   .flap.swing { animation: swing 0.45s ease-out; }
   @keyframes swing { from { transform: perspective(1600px) rotateY(-88deg); } to { transform: none; } }
@@ -112,7 +112,7 @@
   .row.drop-into { background: color-mix(in srgb, var(--month) 16%, transparent); border-radius: 0.3em; }
   body.dragging, body.dragging * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
   @media (hover: none), (pointer: coarse) { .grip { display: none; } }
-  @media (prefers-reduced-motion: reduce) { .twist::before, .edge { transition: none; } .flap.swing { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .twist::before, .edge, .crease { transition: none; } .flap.swing { animation: none; } }
 
   /* phone: same squares, one column */
   @media screen and (max-width: 640px) {
@@ -121,14 +121,13 @@
     .bar, .note { width: 100%; padding-inline: 16px; }
     .desk { margin: 0; padding: 0 0 24px; } .spread { display: block; width: auto; }
     .sheet { width: 100%; padding: 22px 0 22px 22px; }
-    header { height: auto; flex-wrap: wrap; justify-content: flex-start; column-gap: 12px; line-height: calc(var(--u) * 2); }
-    h1 #d-day { font-size: calc(var(--u) * 1.8); }
-    .weeks { flex-basis: 100%; padding: 0; display: flex; gap: 16px; }
+    header { height: calc(var(--u) * 2); line-height: calc(var(--u) * 2); font-size: min(calc(var(--u) * 0.74), 4vw); }
     .day::before { display: none; }
     .outline { display: block; } .col { min-height: calc(var(--u) * 5); }
     .edge { display: block; width: 100%; height: 44px; margin: 0; padding: 0 22px; writing-mode: horizontal-tb; font-size: 16px; line-height: 44px; }
     .edge:hover { width: 100%; }
     .flap { width: 100%; padding: 22px 22px 44px; }
+    .crease { inset: -22px 0 auto; width: auto; height: 44px; background: linear-gradient(transparent 25%, rgba(40, 32, 20, 0.14) 50%, rgba(40, 32, 20, 0.2) 50%, transparent 85%); }
   }
 
   .rules { display: none; }
@@ -142,7 +141,7 @@
     .desk, .spread { display: block; margin: 0; padding: 0; width: auto; overflow: visible; }
     /* the fold-out prints on its own half-letter page when it is open; trim along the dashes */
     .out .flap { break-before: page; width: 2.75in; height: 8.45in; padding: 6.9mm 4.37mm 0; background: none; box-shadow: none; border-right: 1px dashed #aaa; animation: none; }
-    .bar, .note, .edge, .grip { display: none !important; }
+    .bar, .note, .edge, .crease, .grip { display: none !important; }
     .sheet { box-shadow: none; width: 5.5in; min-height: 0; height: auto; padding: 6.9mm 6.35mm 0; }
     .row:has(> .text.is-empty) > .twist { visibility: hidden; }
     .outline .text::before { content: none !important; }
@@ -162,18 +161,19 @@
 <main class="sheet"><div class="page">
   <svg class="rules" viewBox="0 0 26 43" aria-hidden="true"><path/></svg>
   <header>
-    <h1><span id="d-year"></span> <span id="d-month"></span> <span id="d-day"></span> <span id="d-weekday"></span></h1>
-    <div class="weeks"><span id="d-wy"></span><span id="d-wq"></span></div>
+    <span id="d-wy"></span><i aria-hidden="true">|</i>
+    <h1><span id="d-weekday"></span> <span id="d-date"></span></h1><i aria-hidden="true">|</i>
+    <span id="d-wq"></span>
   </header>
   <div class="day" id="day">
     <section class="month" id="month" aria-label="Month at a glance"></section>
     <div class="outline" id="outline"></div>
   </div>
 </div></main>
-<button type="button" class="edge" id="edge" aria-expanded="false" aria-controls="flap">Time of day</button>
-<aside class="flap" id="flap" aria-label="Time of day"><div class="grid">
+<button type="button" class="edge" id="edge" aria-expanded="false" aria-controls="flap">Schedule</button>
+<aside class="flap" id="flap" aria-label="Schedule"><div class="crease" id="crease"></div><div class="grid">
   <svg class="rules" viewBox="0 0 13 43" aria-hidden="true"><path/></svg>
-  <button type="button" class="fold" id="fold" aria-label="Time of day, fold away">Time of day</button>
+  <button type="button" class="fold" id="fold" aria-label="Schedule, fold away">Schedule</button>
   <div class="hours" id="hours"></div>
 </div></aside>
 </div></div>
@@ -603,8 +603,8 @@
   function paintDate() {
     var y = day.getFullYear(), m = day.getMonth(), q = Math.floor(m / 3), today = new Date();
     document.documentElement.style.setProperty('--month', MONTH_COLORS[m]);
-    $('d-year').textContent = y; $('d-month').textContent = MONTHS[m]; $('d-day').textContent = day.getDate(); $('d-weekday').textContent = DAYS[day.getDay()];
-    $('d-wy').textContent = 'Week ' + weekOfYear(day); $('d-wq').textContent = 'Q' + (q + 1) + ' week ' + weekSince(day, new Date(y, q * 3, 1));
+    $('d-weekday').textContent = ['SUN', 'MON', 'TUES', 'WED', 'THURS', 'FRI', 'SAT'][day.getDay()]; $('d-date').textContent = (m + 1) + '/' + day.getDate();
+    $('d-wy').textContent = y + ': Wk ' + weekOfYear(day); $('d-wq').textContent = 'Q' + (q + 1) + ': Wk ' + weekSince(day, new Date(y, q * 3, 1));
     $('go-today').disabled = day.toDateString() === today.toDateString();
     var el = $('month'), add = function (tag, t) { var x = document.createElement(tag); x.textContent = t; el.appendChild(x); return x; };
     el.textContent = ''; add('i', ''); add('h2', MONTHS[m]); add('i', '');
@@ -643,12 +643,13 @@
   if (window.self === window.top) { $('print').hidden = false; $('print').addEventListener('click', function () { window.print(); }); }
 
   function fold(open) { document.documentElement.classList.toggle('out', open); $('edge').setAttribute('aria-expanded', open ? 'true' : 'false'); }
-  function swing(open) {
-    fold(open); $('flap').classList.toggle('swing', open); (open ? $('fold') : $('edge')).focus({ preventScroll: true });
+  function swing(open, e) {
+    fold(open); $('flap').classList.toggle('swing', open); if (!e.detail) (open ? $('fold') : $('edge')).focus({ preventScroll: true });   /* keyboard only: a mouse click leaves no outline */
     try { localStorage.setItem(FOLD_KEY, open ? 'open' : 'shut'); } catch (e) {}
   }
-  $('edge').addEventListener('click', function () { swing(true); });
-  $('fold').addEventListener('click', function () { swing(false); });
+  $('edge').addEventListener('click', function (e) { swing(true, e); });
+  $('fold').addEventListener('click', function (e) { swing(false, e); });
+  $('crease').addEventListener('click', function (e) { swing(false, e); });
   var was = null; try { was = localStorage.getItem(FOLD_KEY); } catch (e) {} fold(was !== 'shut');
 
   /* clicking blank paper below the notes carries on writing there */
