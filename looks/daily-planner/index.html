@@ -51,11 +51,12 @@
   }
   .page::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: var(--u); background: var(--month); }
 
-  /* header, all one size: year: week | weekday, month/day | quarter: week. The weekday is short, in spaced-out capitals as tall as the numbers */
+  /* header, all one size: year: week | weekday, month/day | quarter: week. Letters are as tall as the numbers; the weekday is a little shorter and spaced out */
   header { position: relative; height: calc(var(--u) * 3); display: flex; align-items: baseline; justify-content: space-between; font-family: var(--face-title); font-size: calc(var(--u) * 1.2); line-height: calc(var(--u) * 3); padding: 0 calc(var(--u) * 0.35); border-bottom: 2px solid var(--month); color: var(--month); white-space: nowrap; }
   h1 { margin: 0; font: inherit; }
   header i { font-style: normal; opacity: 0.45; }
-  #d-weekday { font-size: 0.92em; letter-spacing: 0.36em; }
+  header b { font-weight: inherit; font-size: 0.92em; }
+  header #d-weekday { font-size: 0.76em; letter-spacing: 0.4em; margin-right: 0.12em; }
 
   .day { position: relative; min-height: calc(var(--u) * 40); cursor: text; }
   .day::before { content: ""; position: absolute; left: calc(var(--u) * 13); top: 0; bottom: 0; border-left: 1px solid var(--hour); }   /* between the two columns */
@@ -161,9 +162,9 @@
 <main class="sheet"><div class="page">
   <svg class="rules" viewBox="0 0 26 43" aria-hidden="true"><path/></svg>
   <header>
-    <span id="d-wy"></span><i aria-hidden="true">|</i>
-    <h1><span id="d-weekday"></span> <span id="d-date"></span></h1><i aria-hidden="true">|</i>
-    <span id="d-wq"></span>
+    <span><span id="d-y"></span>: <b>Wk</b> <span id="d-wy"></span></span><i aria-hidden="true">|</i>
+    <h1><b id="d-weekday"></b> <span id="d-date"></span></h1><i aria-hidden="true">|</i>
+    <span><b>Q</b><span id="d-q"></span>: <b>Wk</b> <span id="d-wq"></span></span>
   </header>
   <div class="day" id="day">
     <section class="month" id="month" aria-label="Month at a glance"></section>
@@ -604,7 +605,7 @@
     var y = day.getFullYear(), m = day.getMonth(), q = Math.floor(m / 3), today = new Date();
     document.documentElement.style.setProperty('--month', MONTH_COLORS[m]);
     $('d-weekday').textContent = ['SUN', 'MON', 'TUES', 'WED', 'THURS', 'FRI', 'SAT'][day.getDay()]; $('d-date').textContent = (m + 1) + '/' + day.getDate();
-    $('d-wy').textContent = y + ': Wk ' + weekOfYear(day); $('d-wq').textContent = 'Q' + (q + 1) + ': Wk ' + weekSince(day, new Date(y, q * 3, 1));
+    $('d-y').textContent = y; $('d-wy').textContent = weekOfYear(day); $('d-q').textContent = q + 1; $('d-wq').textContent = weekSince(day, new Date(y, q * 3, 1));
     $('go-today').disabled = day.toDateString() === today.toDateString();
     var el = $('month'), add = function (tag, t) { var x = document.createElement(tag); x.textContent = t; el.appendChild(x); return x; };
     el.textContent = ''; add('i', ''); add('h2', MONTHS[m]); add('i', '');
