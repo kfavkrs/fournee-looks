@@ -90,6 +90,7 @@
   .drag-src { opacity: 0.3; }
   .drop-line { position: absolute; right: 0; height: 0; border-top: 2px solid var(--line); pointer-events: none; }
   .drop-line::before { content: ""; position: absolute; left: -4px; top: -5px; width: 6px; height: 6px; border: 2px solid var(--line); border-radius: 50%; background: var(--bg); }
+  .row.drop-into { background: color-mix(in srgb, var(--line) 14%, transparent); border-radius: 0.3em; }
   body.dragging, body.dragging * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
   @media (hover: none), (pointer: coarse) { .grip { display: none; } }
 
@@ -276,7 +277,7 @@
         <dt><kbd>⌘</kbd> <kbd>Z</kbd></dt><dd>Undo</dd>
         <dt><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd></dt><dd>Redo</dd>
         <dt><kbd>⌘</kbd> <kbd>\</kbd></dt><dd>Show or hide this panel</dd>
-        <dt>Drag ⋮⋮</dt><dd>Move a line; left or right changes its level</dd>
+        <dt>Drag ⋮⋮</dt><dd>Move a line; drop it on another line to put it inside; left or right changes its level</dd>
       </dl>
     </details>
   </section>
@@ -480,11 +481,23 @@
     render(ni.id, 0); changed();
   }
   function indent(id) {
-    var i = idx(id), d = items[i].depth; if (i <= 0 || items[i - 1].depth < d) return;
+    var i = idx(id), d = items[i].depth;
+    if (i <= 0 || items[i - 1].depth < d) { indentIntoNext(id); return; }
     checkpoint();
     var off = caretOffset(textEl(id)), end = subtreeEnd(i);
     for (var k = i; k < end; k++) items[k].depth++;
     for (var j = i - 1; j >= 0; j--) if (items[j].depth === d) { items[j].open = true; break; }
+    render(id, off); changed();
+  }
+  /* nothing above to go inside: go in at the top of the toggle just below, if there is one */
+  function indentIntoNext(id) {
+    var i = idx(id), d = items[i].depth, n = subtreeEnd(i);
+    if (n >= items.length || items[n].depth !== d || !hasKids(n)) return;
+    checkpoint();
+    var off = caretOffset(textEl(id)), block = items.splice(i, n - i);
+    block.forEach(function (b) { b.depth++; });
+    items[i].open = true;
+    Array.prototype.splice.apply(items, [i + 1, 0].concat(block));
     render(id, off); changed();
   }
   function outdent(id) {
@@ -648,24 +661,37 @@
     if (!drag.moved) { if (Math.abs(e.clientX - drag.x0) < 3 && Math.abs(e.clientY - drag.y0) < 3) return; drag.moved = true; drag.src.classList.add('drag-src'); document.body.classList.add('dragging'); }
     if (e.clientY < 40) window.scrollBy(0, -12); else if (e.clientY > window.innerHeight - 120) window.scrollBy(0, 12);
     var vis = visibleIds().filter(function (id) { return !drag.block[id]; });
-    var prev = null, next = null;
+    var prev = null, next = null, into = null, near = null, gap = Infinity;
     for (var n = 0; n < vis.length; n++) {
-      var r = rowOf(vis[n]).getBoundingClientRect();
+      var r = rowOf(vis[n]).getBoundingClientRect(), away = Math.max(r.top - e.clientY, e.clientY - r.bottom, 0);
+      if (away < gap) { gap = away; near = vis[n]; }
+      /* the middle of any line, empty toggle or not, means "inside this one" */
+      if (e.clientY > r.top + r.height * 0.3 && e.clientY < r.top + r.height * 0.7) { into = prev = vis[n]; next = vis[n + 1] || null; break; }
       if (e.clientY < r.top + r.height / 2) { next = vis[n]; break; }
       prev = vis[n];
     }
+    markInto(into);
     var pi = prev ? idx(prev) : -1, ni = next ? idx(next) : -1;
-    var maxD = prev ? items[pi].depth + (hasKids(pi) && !items[pi].open ? 0 : 1) : 0;
+    var maxD = prev ? items[pi].depth + 1 : 0;
     var minD = next ? items[ni].depth : 0;
     if (minD > maxD) minD = maxD;
-    var want = drag.depth0 + Math.round((e.clientX - drag.x0) / drag.step);
-    var d = Math.max(minD, Math.min(maxD, want));
+    /* start from the level of the line under the pointer (or its own level while still over itself) */
+    var own = drag.src.getBoundingClientRect(), home = e.clientY >= own.top && e.clientY <= own.bottom;
+    var base = home || !near ? drag.depth0 : items[idx(near)].depth;
+    var want = base + Math.round((e.clientX - drag.x0) / drag.step);
+    var d = into ? maxD : Math.max(minD, Math.min(maxD, want));
     drag.target = { prev: prev, next: next, depth: d };
     var oRect = outlineEl.getBoundingClientRect(), y;
     if (prev) y = rowOf(prev).getBoundingClientRect().bottom; else y = rowOf(next || vis[0]).getBoundingClientRect().top;
-    drag.line.style.display = ''; drag.line.style.top = (y - oRect.top) + 'px'; drag.line.style.left = (d * drag.step) + 'px';
+    drag.line.style.display = into ? 'none' : ''; drag.line.style.top = (y - oRect.top) + 'px'; drag.line.style.left = (d * drag.step) + 'px';
+  }
+  function markInto(id) {
+    var old = outlineEl.querySelector('.drop-into'), row = id ? rowOf(id) : null;
+    if (old && old !== row) old.classList.remove('drop-into');
+    if (row) row.classList.add('drop-into');
   }
   function dragStop() {
+    markInto(null);
     window.removeEventListener('pointermove', dragMove); window.removeEventListener('pointerup', dragEnd); window.removeEventListener('pointercancel', dragCancel);
     window.removeEventListener('keydown', dragKey, true);
     document.body.classList.remove('dragging'); drag.src.classList.remove('drag-src'); drag.grip.classList.remove('held');
@@ -684,8 +710,8 @@
     var at = d.target.next ? idx(d.target.next) : items.length;
     Array.prototype.splice.apply(items, [at, 0].concat(block));
     if (d.target.prev) { var p = idx(d.target.prev); if (d.target.depth > items[p].depth) items[p].open = true; }
-    if (JSON.stringify(body()) === before) { undoStack.pop(); updateHistoryButtons(); render(); return; }
-    render(); changed();
+    if (JSON.stringify(body()) === before) { undoStack.pop(); updateHistoryButtons(); render(d.id); return; }
+    render(d.id); changed();
   }
 
   /* ── saving ── */
