@@ -11,7 +11,7 @@
   /* Layout: one half-letter sheet (5.5 × 8.5 in) of graph paper, with a fold-out sheet half as wide on its right for
      the schedule. Everything is measured in --u, one grid square: 4.7 mm in print (Hobonichi's 3.7 mm + 1 mm),
      larger on screen. Main grid: 26 squares wide and 43 tall plus a month colour bar one square wide; the header
-     takes 3 rows, then two columns of notes 13 squares wide, with the month at a glance at the foot of the right one.
+     takes 3 rows, then two columns of notes 13 squares wide. The month at a glance is at the foot of the fold-out.
      Fold-out: 13 squares wide, its rows in line with the page. Folded away, only the edge of the paper shows.
      Notes use the Outline look's toggles and grips. */
   :root {
@@ -97,7 +97,6 @@
   /* notes: Outline's toggles and grips, one line per grid row, one square per level */
   [contenteditable] { outline: none; position: relative; overflow-wrap: anywhere; white-space: pre-wrap; caret-color: var(--ink); }
   .outline { position: relative; padding-top: var(--u); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* the first row under the header always stays blank */
-  .col:last-child { padding-bottom: calc(var(--u) * 9); }   /* room for the month */
   .outline .text.is-empty:focus::before, .outline.single .col:first-child .text.is-empty::before { content: attr(data-placeholder); position: absolute; left: 0; top: 0; color: var(--faint); pointer-events: none; white-space: nowrap; }
   .row { position: relative; display: grid; grid-template-columns: var(--u) minmax(0, 1fr); }
   .body { padding-left: var(--indent); }
@@ -167,7 +166,6 @@
     <span><b>Q</b><span id="d-q"></span>: <b>Wk</b> <span id="d-wq"></span></span>
   </header>
   <div class="day" id="day">
-    <section class="month" id="month" aria-label="Month at a glance"></section>
     <div class="outline" id="outline"></div>
   </div>
 </div></main>
@@ -176,6 +174,7 @@
   <svg class="rules" viewBox="0 0 13 43" aria-hidden="true"><path/></svg>
   <button type="button" class="fold" id="fold" aria-label="Schedule, fold away">Schedule</button>
   <div class="hours" id="hours"></div>
+  <section class="month" id="month" aria-label="Month at a glance"></section>
 </div></aside>
 </div></div>
 <p class="note" id="status" aria-live="polite"></p>
