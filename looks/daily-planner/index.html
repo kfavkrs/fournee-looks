@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Planner</title>
+<meta name="claude:search" content="A daily planner page on fine graph paper, in the spirit of a Japanese one-page-a-day techo. Shows the date, week of the year and week of the quarter across the top, notes with nested toggles, a fold-away time of day column, a month at a glance and a colour bar for the month. Half-letter size, made to print.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bellefair&family=Belleza&family=Josefin+Sans:wght@400;600&display=swap">
+<style>
+  /* Layout: one half-letter sheet (5.5 × 8.5 in) of graph paper, with a fold-out sheet half as wide on its right for
+     the time of day. Everything is measured in --u, one grid square: 4.7 mm in print (Hobonichi's 3.7 mm + 1 mm),
+     larger on screen. Main grid: 26 squares wide and 43 tall plus a month colour bar one square wide; the header
+     takes 3 rows, then two columns of notes 13 squares wide, with the month at a glance at the foot of the right one.
+     Fold-out: 13 squares wide, its rows in line with the page. Folded away, only the edge of the paper shows.
+     Notes use the Outline look's toggles and grips. */
+  :root {
+    color-scheme: light;
+    --wide: 31; --u: min(25px, calc((100vw - 32px) / var(--wide)));
+    --month: #0A3D62;
+    --table: #E9E4DD; --paper: #FFFEFC; --ink: #161513; --line: var(--ink); --bg: var(--paper);
+    --faint: rgba(22, 21, 19, 0.45);
+    --grid: color-mix(in srgb, var(--month) 17%, transparent); --hour: color-mix(in srgb, var(--month) 50%, transparent);   /* the squares are a faint tint of the month's colour */
+    --face-title: "Belleza", "Optima", "Candara", sans-serif;
+    --face-text: "Bellefair", "Cormorant Garamond", Georgia, serif;
+    --face-ui: "Josefin Sans", "Futura", "Century Gothic", sans-serif;
+    --indent: var(--u);
+  }
+  :root.out { --wide: 44.58; --u: min(25px, max(19px, calc((100vw - 32px) / var(--wide)))); }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--table); color: var(--ink); font-family: var(--face-text); font-size: calc(var(--u) * 0.7); line-height: var(--u); padding: 20px 16px 40px; }
+
+  .bar, .note { width: calc(var(--u) * var(--wide)); max-width: 100%; margin: 0 auto; font: 400 14px/1.4 var(--face-ui); }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .bar .push { margin-left: auto; }
+  .bar button { font: inherit; color: var(--ink); background: none; border: 1px solid rgba(22, 21, 19, 0.2); border-radius: 6px; min-width: 40px; min-height: 40px; padding: 4px 12px 2px; cursor: pointer; }
+  .bar button:hover:not(:disabled) { background: rgba(22, 21, 19, 0.06); }
+  .bar button:disabled { opacity: 0.35; cursor: default; }
+  .note { margin-top: 14px; color: rgba(22, 21, 19, 0.65); }
+  :focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+
+  .desk { overflow-x: auto; margin: 0 -16px; padding: 0 16px 36px; }
+  .spread { display: flex; width: calc(var(--u) * var(--wide)); margin: 0 auto; }
+  .sheet { width: calc(var(--u) * 29.72); min-height: calc(var(--u) * 45.94); flex: none; position: relative; z-index: 1; padding: calc(var(--u) * 1.47) calc(var(--u) * 1.36); background: var(--paper); box-shadow: 0 1px 2px rgba(40, 32, 20, 0.1), 0 10px 32px rgba(40, 32, 20, 0.12); }
+  .page { position: relative; min-height: calc(var(--u) * 43); padding-right: var(--u); }
+  .page::before, .flap .grid::before {
+    content: ""; position: absolute; inset: 0 var(--u) 0 0; pointer-events: none;
+    border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid);
+    background-image: linear-gradient(to right, var(--grid) 1px, transparent 1px), linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+    background-size: var(--u) var(--u);
+  }
+  .page::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: var(--u); background: var(--month); }
+
+  /* header: year, month, day, day of week, then the two week counts, right across the page */
+  header { position: relative; height: calc(var(--u) * 3); display: flex; align-items: baseline; justify-content: space-between; font-family: var(--face-title); line-height: calc(var(--u) * 3); padding: 0 calc(var(--u) * 0.35); border-bottom: 2px solid var(--month); color: var(--month); white-space: nowrap; }
+  h1 { margin: 0; font: inherit; display: contents; }
+  h1 span { font-size: calc(var(--u) * 1.4); }
+  h1 #d-year { font-size: calc(var(--u) * 1.05); }
+  h1 #d-day { font-size: calc(var(--u) * 2.5); }
+  .weeks { font-size: calc(var(--u) * 0.72); line-height: var(--u); text-align: right; align-self: flex-end; padding-bottom: calc(var(--u) * 0.3); }
+  .weeks span { display: block; }
+
+  .day { position: relative; min-height: calc(var(--u) * 40); cursor: text; }
+  .day::before { content: ""; position: absolute; left: calc(var(--u) * 13); top: 0; bottom: 0; border-left: 1px solid var(--hour); }   /* between the two columns */
+  .month { position: absolute; right: 0; bottom: 0; z-index: 1; width: calc(var(--u) * 8); height: calc(var(--u) * 8); cursor: default; }
+
+  /* time of day: a fold-out sheet half the width of the page; folded, just the edge of the paper shows */
+  .edge { flex: none; align-self: stretch; width: calc(var(--u) * 1); margin: calc(var(--u) * 0.12) 0; padding: calc(var(--u) * 1.9) 0 0; border: 0; border-radius: 0 2px 2px 0; cursor: pointer; color: var(--month);
+    background: linear-gradient(to right, rgba(40, 32, 20, 0.28), rgba(40, 32, 20, 0.06) 35%, transparent 60%, rgba(40, 32, 20, 0.05)), var(--paper);
+    box-shadow: 1px 0 0 rgba(40, 32, 20, 0.14), 2px 0 0 var(--paper), 3px 0 0 rgba(40, 32, 20, 0.14), 6px 6px 18px rgba(40, 32, 20, 0.12);
+    font: calc(var(--u) * 0.6)/var(--u) var(--face-title); writing-mode: vertical-rl; text-align: start; transition: width 0.15s ease; }
+  .edge:hover { width: calc(var(--u) * 1.25); }
+  .out .edge { display: none; }
+  .flap { display: none; flex: none; width: calc(var(--u) * 14.86); padding: calc(var(--u) * 1.47) calc(var(--u) * 0.93); background: linear-gradient(to right, rgba(40, 32, 20, 0.13), rgba(40, 32, 20, 0.03) 3%, transparent 7%), var(--paper); box-shadow: 0 1px 2px rgba(40, 32, 20, 0.1), 0 10px 32px rgba(40, 32, 20, 0.12); transform-origin: left; }
+  .out .flap { display: block; }
+  .flap.swing { animation: swing 0.45s ease-out; }
+  @keyframes swing { from { transform: perspective(1600px) rotateY(-88deg); } to { transform: none; } }
+  .flap .grid { position: relative; height: calc(var(--u) * 43); }
+  .flap .grid::before { right: 0; }
+  .fold { position: relative; display: block; width: 100%; height: calc(var(--u) * 3); margin-bottom: var(--u); padding: 0 calc(var(--u) * 0.35); border: 0; border-bottom: 2px solid var(--month); background: none; color: var(--month); cursor: pointer; font: calc(var(--u) * 1.05)/calc(var(--u) * 3) var(--face-title); text-align: left; }
+  .twist::before { content: ""; justify-self: center; width: 0; height: 0; border-left: calc(var(--u) * 0.36) solid var(--month); border-top: calc(var(--u) * 0.23) solid transparent; border-bottom: calc(var(--u) * 0.23) solid transparent; transition: transform 0.15s ease; }
+  .hours { position: relative; }
+  .hour { display: grid; grid-template-columns: var(--u) 1fr; height: calc(var(--u) * 2); border-top: 1px solid var(--hour); }
+  .hour:last-child { border-bottom: 1px solid var(--hour); }
+  .hour b { font: 400 calc(var(--u) * 0.6)/var(--u) var(--face-title); text-align: center; }
+  .hour div { height: 100%; overflow: hidden; padding-left: calc(var(--u) * 0.2); cursor: text; }
+
+  .month { display: grid; grid-template-columns: repeat(8, var(--u)); grid-auto-rows: var(--u); align-content: end; font: calc(var(--u) * 0.58)/var(--u) var(--face-title); text-align: center; }
+  .month h2 { grid-column: 2 / -1; margin: 0; font: calc(var(--u) * 0.7)/var(--u) var(--face-title); text-align: left; padding-left: calc(var(--u) * 0.25); }
+  .month h2 { color: var(--month); }
+  .month i { font-style: normal; color: var(--faint); }
+  .month button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50%; }
+  .month button:hover { background: color-mix(in srgb, var(--month) 16%, transparent); }
+  .month button[aria-current] { background: var(--month); color: #fff; }
+
+  /* notes: Outline's toggles and grips, one line per grid row, one square per level */
+  [contenteditable] { outline: none; position: relative; overflow-wrap: anywhere; white-space: pre-wrap; caret-color: var(--ink); }
+  .outline { position: relative; padding-top: var(--u); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* the first row under the header always stays blank */
+  .col:last-child { padding-bottom: calc(var(--u) * 9); }   /* room for the month */
+  .outline .text.is-empty:focus::before, .outline.single .col:first-child .text.is-empty::before { content: attr(data-placeholder); position: absolute; left: 0; top: 0; color: var(--faint); pointer-events: none; white-space: nowrap; }
+  .row { position: relative; display: grid; grid-template-columns: var(--u) minmax(0, 1fr); }
+  .body { padding-left: var(--indent); }
+  .twist { width: var(--u); height: var(--u); padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+  .twist[data-depth="1"] { opacity: 0.8; } .twist[data-depth="2"] { opacity: 0.65; } .twist[data-depth="3"] { opacity: 0.52; } .twist[data-depth="4"] { opacity: 0.42; }
+  .twist.empty::before { opacity: 0.4; }
+  .group.open > .row > .twist::before { transform: rotate(90deg); }
+  .grip { position: absolute; left: calc(var(--u) * -0.85); top: 0; width: calc(var(--u) * 0.8); text-align: center; color: var(--faint); cursor: grab; opacity: 0; user-select: none; -webkit-user-select: none; letter-spacing: -0.2em; }
+  .row:hover > .grip, .grip.held { opacity: 1; }
+  .drag-src { opacity: 0.3; }
+  .drop-line { position: absolute; height: 0; border-top: 2px solid var(--line); pointer-events: none; }
+  .drop-line::before { content: ""; position: absolute; left: -4px; top: -5px; width: 6px; height: 6px; border: 2px solid var(--line); border-radius: 50%; background: var(--bg); }
+  .row.drop-into { background: color-mix(in srgb, var(--month) 16%, transparent); border-radius: 0.3em; }
+  body.dragging, body.dragging * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+  @media (hover: none), (pointer: coarse) { .grip { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .twist::before, .edge { transition: none; } .flap.swing { animation: none; } }
+
+  /* phone: same squares, one column */
+  @media screen and (max-width: 640px) {
+    :root, :root.out { --u: 22px; }
+    body { padding-inline: 0; }
+    .bar, .note { width: 100%; padding-inline: 16px; }
+    .desk { margin: 0; padding: 0 0 24px; } .spread { display: block; width: auto; }
+    .sheet { width: 100%; padding: 22px 0 22px 22px; }
+    header { height: auto; flex-wrap: wrap; justify-content: flex-start; column-gap: 12px; line-height: calc(var(--u) * 2); }
+    h1 #d-day { font-size: calc(var(--u) * 1.8); }
+    .weeks { flex-basis: 100%; padding: 0; display: flex; gap: 16px; }
+    .day::before { display: none; }
+    .outline { display: block; } .col { min-height: calc(var(--u) * 5); }
+    .edge { display: block; width: 100%; height: 44px; margin: 0; padding: 0 22px; writing-mode: horizontal-tb; font-size: 16px; line-height: 44px; }
+    .edge:hover { width: 100%; }
+    .flap { width: 100%; padding: 22px 22px 44px; }
+  }
+
+  .rules { display: none; }
+  @page { size: 5.5in 8.5in; margin: 0; }
+  @media print {
+    :root, :root.out { --u: 4.7mm; --paper: #fff; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { padding: 0; background: none; }
+    .page::before, .flap .grid::before { background-image: none; border: 0; }   /* background lines print soft; these are drawn */
+    .rules { display: block; position: absolute; left: 0; top: 0; height: calc(var(--u) * 43); overflow: visible; fill: none; stroke: color-mix(in srgb, var(--month) 22%, white); stroke-width: 0.024; }
+    .desk, .spread { display: block; margin: 0; padding: 0; width: auto; overflow: visible; }
+    /* the fold-out prints on its own half-letter page when it is open; trim along the dashes */
+    .out .flap { break-before: page; width: 2.75in; height: 8.45in; padding: 6.9mm 4.37mm 0; background: none; box-shadow: none; border-right: 1px dashed #aaa; animation: none; }
+    .bar, .note, .edge, .grip { display: none !important; }
+    .sheet { box-shadow: none; width: 5.5in; min-height: 0; height: auto; padding: 6.9mm 6.35mm 0; }
+    .row:has(> .text.is-empty) > .twist { visibility: hidden; }
+    .outline .text::before { content: none !important; }
+  }
+</style>
+
+<nav class="bar" aria-label="Day">
+  <button type="button" id="go-prev" aria-label="Previous day">‹</button>
+  <button type="button" id="go-today">Today</button>
+  <button type="button" id="go-next" aria-label="Next day">›</button>
+  <button type="button" class="push" data-act="undo" disabled>Undo</button>
+  <button type="button" data-act="redo" disabled>Redo</button>
+  <button type="button" id="print" hidden>Print</button>
+</nav>
+
+<div class="desk"><div class="spread">
+<main class="sheet"><div class="page">
+  <svg class="rules" viewBox="0 0 26 43" aria-hidden="true"><path/></svg>
+  <header>
+    <h1><span id="d-year"></span> <span id="d-month"></span> <span id="d-day"></span> <span id="d-weekday"></span></h1>
+    <div class="weeks"><span id="d-wy"></span><span id="d-wq"></span></div>
+  </header>
+  <div class="day" id="day">
+    <section class="month" id="month" aria-label="Month at a glance"></section>
+    <div class="outline" id="outline"></div>
+  </div>
+</div></main>
+<button type="button" class="edge" id="edge" aria-expanded="false" aria-controls="flap">Time of day</button>
+<aside class="flap" id="flap" aria-label="Time of day"><div class="grid">
+  <svg class="rules" viewBox="0 0 13 43" aria-hidden="true"><path/></svg>
+  <button type="button" class="fold" id="fold" aria-label="Time of day, fold away">Time of day</button>
+  <div class="hours" id="hours"></div>
+</div></aside>
+</div></div>
+<p class="note" id="status" aria-live="polite"></p>
+
+<script>
+(function () {
+  var outlineEl = document.getElementById('outline'), statusEl = document.getElementById('status'), $ = function (id) { return document.getElementById(id); };
+  var FIRST = 7, LAST = 21;       /* hours shown: 7 am to 9 pm */
+  var WEEK_START = 1;             /* 1 = Monday, 0 = Sunday */
+  var MONTH_COLORS = ['#0A3D62', '#D9162B', '#3F958A', '#6F9A3E', '#D77F9B', '#B27C0C', '#E0703C', '#C2453E', '#A9772F', '#BF5A22', '#7D4A5B', '#1F6B4F'];
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var KEY = 'daily-planner.', FOLD_KEY = 'daily-planner.fold';
+  var fields = {}, state = { items: [] }, items = state.items;
+  var lastFocusId = null, saveTimer = null, dirty = false, readOnly = false, day = null, example = false;
+  for (var h = FIRST; h <= LAST; h++) {
+    var hr = document.createElement('div'), lb = document.createElement('b'), tx = document.createElement('div');
+    hr.className = 'hour'; lb.textContent = h > 12 ? h - 12 : h; tx.id = 'f-t' + h; tx.setAttribute('contenteditable', 'plaintext-only');
+    tx.setAttribute('role', 'textbox'); tx.setAttribute('aria-label', (h > 12 ? h - 12 : h) + (h < 12 ? ' am' : ' pm'));
+    hr.append(lb, tx); $('hours').appendChild(hr); fields['t' + h] = tx; state['t' + h] = '';
+  }
+
+  /* ── model: a flat list of lines, each with a depth; a line's children are the deeper lines after it ── */
+  function uid() { return Math.random().toString(36).slice(2, 10); }
+  function newItem(text, depth) { return { id: uid(), text: text || '', depth: depth || 0, open: true, eyebrow: false, col: 0 }; }
+  function idx(id) { for (var i = 0; i < items.length; i++) if (items[i].id === id) return i; return -1; }
+  function hasKids(i) { return i + 1 < items.length && items[i + 1].depth > items[i].depth; }
+  function subtreeEnd(i) { var d = items[i].depth, j = i + 1; while (j < items.length && items[j].depth > d) j++; return j; }
+  function visibleIds() {
+    var out = [], skip = Infinity;
+    items.forEach(function (it) { if (it.depth > skip) return; skip = Infinity; out.push(it.id); if (!it.open) skip = it.depth; });
+    return out.filter(function (id) { return true; });
+  }
+  function normalize(data) {
+    var src = (data && Array.isArray(data.items)) ? data.items : [], out = [], prev = -1, c = 0, n = {};
+    src.forEach(function (r) {
+      if (!r || typeof r !== 'object') return;
+      var d = Math.max(0, Math.min(Number(r.depth) || 0, prev + 1));
+      if (r.col === 1 && !c) { c = 1; d = 0; }
+      out.push({ id: String(r.id || uid()), text: String(r.text || ''), depth: d, open: r.open !== false, eyebrow: false, col: c }); prev = d;
+    });
+    Object.keys(fields).forEach(function (k) { n[k] = String((data && data[k]) || ''); });
+    n.items = out; return n;
+  }
+  /* two columns: the list runs down the left (col 0) then the right (col 1); each always keeps at least one line */
+  function blank(c) { var n = newItem('', 0); n.col = c; return n; }
+  function rightStart() { for (var i = 0; i < items.length; i++) if (items[i].col) return i; return items.length; }
+  function bothColumns() { if (rightStart() === 0) items.unshift(blank(0)); if (rightStart() === items.length) items.push(blank(1)); }
+  function topOfColumn(i) { return i === 0 || items[i - 1].col !== items[i].col; }
+  function cross(id, c) {
+    checkpoint();
+    var i = idx(id), off = caretOffset(textEl(id)); for (var k = i, end = subtreeEnd(i); k < end; k++) items[k].col = c;
+    bothColumns(); render(id, off); changed();
+  }
+  function body() {
+    var b = { items: items.map(function (it) { return { id: it.id, text: it.text, depth: it.depth, open: it.open, col: it.col }; }) };
+    Object.keys(fields).forEach(function (k) { b[k] = state[k]; }); return b;
+  }
+  function apply(data) {
+    var n = normalize(data);
+    items.length = 0; n.items.forEach(function (it) { items.push(it); }); bothColumns();
+    Object.keys(fields).forEach(function (k) { state[k] = n[k]; fields[k].textContent = n[k]; markEmpty(fields[k]); });
+  }
+
+  /* ── caret helpers ── */
+  function caretOffset(el) {
+    var sel = window.getSelection(); if (!sel.rangeCount) return 0;
+    var r = sel.getRangeAt(0); if (!el.contains(r.startContainer)) return 0;
+    var pre = document.createRange(); pre.selectNodeContents(el); pre.setEnd(r.startContainer, r.startOffset);
+    return pre.toString().length;
+  }
+  function setCaret(el, offset) {
+    el.focus();
+    var sel = window.getSelection(), r = document.createRange(), left = offset, node = null;
+    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) { var t = walker.currentNode; if (left <= t.length) { node = t; break; } left -= t.length; }
+    if (node) r.setStart(node, left); else { r.selectNodeContents(el); r.collapse(false); }
+    r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+  }
+  function caretRect() {
+    var sel = window.getSelection(); if (!sel.rangeCount) return null;
+    var rects = sel.getRangeAt(0).getClientRects(); return rects.length ? rects[0] : null;
+  }
+  function onFirstLine(el) { var c = caretRect(); if (!c) return true; return c.top - el.getBoundingClientRect().top < c.height * 0.9; }
+  function onLastLine(el) { var c = caretRect(); if (!c) return true; return el.getBoundingClientRect().bottom - c.bottom < c.height * 0.9; }
+  function textEl(id) { return outlineEl.querySelector('.text[data-id="' + id + '"]'); }
+  function markEmpty(el) { el.classList.toggle('is-empty', !el.textContent); }
+
+  /* ── render: rebuild the nested toggles from the flat list ── */
+  function render(focusId, offset) {
+    outlineEl.textContent = '';
+    var none = items.length === 2 && !items[0].text && !items[1].text, cols = [0, 1].map(function () { var c = document.createElement('div'); c.className = 'col'; outlineEl.appendChild(c); return c; });
+    outlineEl.classList.toggle('single', none);
+    var stack, cur = -1, skip = Infinity;
+    items.forEach(function (it, i) {
+      if (it.col !== cur) { cur = it.col; stack = [{ depth: -1, el: cols[cur] }]; }
+      if (it.depth > skip) return; skip = Infinity;
+      while (stack.length > 1 && stack[stack.length - 1].depth >= it.depth) stack.pop();
+      var parent = stack[stack.length - 1].el, kids = hasKids(i);
+      var row = document.createElement('div'); row.className = 'row';
+      var tw = document.createElement('button'); tw.type = 'button'; tw.className = 'twist' + (kids ? '' : ' empty'); tw.tabIndex = -1; tw.dataset.depth = Math.min(it.depth, 4);
+      if (kids) { tw.setAttribute('aria-expanded', it.open ? 'true' : 'false'); tw.setAttribute('aria-label', it.open ? 'Close' : 'Open'); }
+      else tw.setAttribute('aria-label', 'Add a line inside');
+      tw.dataset.id = it.id; row.appendChild(tw);
+      if (!readOnly) { var gp = document.createElement('span'); gp.className = 'grip'; gp.setAttribute('aria-hidden', 'true'); gp.textContent = '⋮⋮'; gp.dataset.id = it.id; row.appendChild(gp); }
+      var t = document.createElement('div'); t.className = 'text'; t.dataset.id = it.id;
+      t.setAttribute('contenteditable', readOnly ? 'false' : 'plaintext-only'); t.spellcheck = true;
+      t.setAttribute('role', 'textbox'); t.dataset.placeholder = none ? 'Start typing…' : 'Type here';
+      t.textContent = it.text; markEmpty(t); row.appendChild(t);
+      if (kids) {
+        var g = document.createElement('div'); g.className = 'group' + (it.open ? ' open' : '') + (it.eyebrow ? ' eyebrow' : '');
+        g.appendChild(row); parent.appendChild(g);
+        if (it.open) { var b = document.createElement('div'); b.className = 'body'; g.appendChild(b); stack.push({ depth: it.depth, el: b }); }
+        else skip = it.depth;
+      } else parent.appendChild(row);
+    });
+    if (focusId) { var el = textEl(focusId); if (el) setCaret(el, offset == null ? el.textContent.length : offset); }
+  }
+  function rerenderKeepingFocus() {
+    var a = document.activeElement;
+    if (a && a.classList && a.classList.contains('text')) render(a.dataset.id, caretOffset(a)); else render();
+  }
+
+  /* ── undo / redo: whole-outline snapshots; typing is grouped into one step per pause ── */
+  var undoStack = [], redoStack = [], typingBurst = false, burstTimer = null;
+  function snap() {
+    var a = document.activeElement, f = null, off = null;
+    if (a && a.classList && a.classList.contains('text')) { f = a.dataset.id; off = caretOffset(a); }
+    else if (a && a.id && a.id.indexOf('f-') === 0) { f = a.id; off = caretOffset(a); }
+    return { json: JSON.stringify(body()), focus: f, offset: off };
+  }
+  function checkpoint() {
+    if (readOnly) return;
+    endBurst();
+    undoStack.push(snap()); if (undoStack.length > 300) undoStack.shift();
+    redoStack.length = 0; updateHistoryButtons();
+  }
+  var burstKind = null;
+  function typingCheckpoint(e) {
+    var kind = /^delete/.test(e.inputType) ? 'delete' : 'insert', sel = window.getSelection();
+    var replacing = sel.rangeCount && !sel.getRangeAt(0).collapsed;
+    if (!typingBurst || kind !== burstKind || replacing) { checkpoint(); typingBurst = true; burstKind = kind; if (replacing) burstKind = 'replace'; }
+    clearTimeout(burstTimer); burstTimer = setTimeout(endBurst, 1000);
+  }
+  function endBurst() { typingBurst = false; clearTimeout(burstTimer); }
+  function restore(st) {
+    apply(JSON.parse(st.json));
+    if (st.focus && st.focus.indexOf('f-') === 0) { render(); var f = document.getElementById(st.focus); if (f) setCaret(f, Math.min(st.offset || 0, f.textContent.length)); }
+    else if (st.focus && idx(st.focus) >= 0) {
+      var i = idx(st.focus);
+      for (var j = i - 1, d = items[i].depth; j >= 0 && d > 0; j--) if (items[j].depth < d) { items[j].open = true; d = items[j].depth; }
+      render(st.focus, Math.min(st.offset || 0, items[i].text.length));
+    } else render();
+    changed();
+  }
+  function undo() { if (readOnly || !undoStack.length) return; endBurst(); redoStack.push(snap()); restore(undoStack.pop()); updateHistoryButtons(); }
+  function redo() { if (readOnly || !redoStack.length) return; endBurst(); undoStack.push(snap()); restore(redoStack.pop()); updateHistoryButtons(); }
+  function clearHistory() { undoStack.length = 0; redoStack.length = 0; endBurst(); updateHistoryButtons(); }
+  function updateHistoryButtons() {
+    var u = document.querySelector('[data-act="undo"]'), rd = document.querySelector('[data-act="redo"]');
+    if (u) u.disabled = !undoStack.length; if (rd) rd.disabled = !redoStack.length;
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    var k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if ((k === 'z' && e.shiftKey) || (k === 'y' && !e.shiftKey)) { e.preventDefault(); redo(); }
+  }, true);
+  document.addEventListener('beforeinput', function (e) {
+    if (e.inputType === 'historyUndo') { e.preventDefault(); undo(); }
+    else if (e.inputType === 'historyRedo') { e.preventDefault(); redo(); }
+  }, true);
+
+  /* ── edits ── */
+  function changed() {
+    if (readOnly) return;
+    dirty = true; setStatus('Saving…');
+    clearTimeout(saveTimer); saveTimer = setTimeout(flush, 700);
+  }
+  function syncFromDom(id) { var el = textEl(id), i = idx(id); if (el && i >= 0) items[i].text = el.textContent; }
+
+  function enter(id) {
+    syncFromDom(id);
+    checkpoint();
+    var i = idx(id), it = items[i], el = textEl(id), off = caretOffset(el), txt = it.text;
+    if (off === 0 && txt.length > 0) { var up = newItem('', it.depth); up.col = it.col; items.splice(i, 0, up); render(id, 0); changed(); return; }
+    var ni = newItem(txt.slice(off), it.depth); ni.col = it.col; it.text = txt.slice(0, off);
+    if (hasKids(i) && it.open) { ni.depth = it.depth + 1; items.splice(i + 1, 0, ni); }
+    else if (hasKids(i)) items.splice(subtreeEnd(i), 0, ni);
+    else items.splice(i + 1, 0, ni);
+    render(ni.id, 0); changed();
+  }
+  function indent(id) {
+    var i = idx(id), d = items[i].depth;
+    if (topOfColumn(i) || items[i - 1].depth < d) { indentIntoNext(id); return; }
+    checkpoint();
+    var off = caretOffset(textEl(id)), end = subtreeEnd(i);
+    for (var k = i; k < end; k++) items[k].depth++;
+    for (var j = i - 1; j >= 0; j--) if (items[j].depth === d) { items[j].open = true; break; }
+    render(id, off); changed();
+  }
+  /* nothing above to go inside: go in at the top of the toggle just below, if there is one */
+  function indentIntoNext(id) {
+    var i = idx(id), d = items[i].depth, n = subtreeEnd(i);
+    if (n >= items.length || items[n].col !== items[i].col || items[n].depth !== d || !hasKids(n)) return;
+    checkpoint();
+    var off = caretOffset(textEl(id)), block = items.splice(i, n - i);
+    block.forEach(function (b) { b.depth++; });
+    items[i].open = true;
+    Array.prototype.splice.apply(items, [i + 1, 0].concat(block));
+    render(id, off); changed();
+  }
+  function outdent(id) {
+    var i = idx(id), d = items[i].depth; if (d === 0) return;
+    checkpoint();
+    var off = caretOffset(textEl(id)), p = i - 1; while (p >= 0 && items[p].depth !== d - 1) p--;
+    var pe = subtreeEnd(p), end = subtreeEnd(i), block = items.splice(i, end - i);
+    block.forEach(function (b) { b.depth--; });
+    Array.prototype.splice.apply(items, [pe - block.length, 0].concat(block));
+    render(id, off); changed();
+  }
+  function addInside(i) {
+    checkpoint();
+    var n = newItem('', items[i].depth + 1); n.col = items[i].col; items[i].open = true; items.splice(i + 1, 0, n); render(n.id, 0); changed();
+  }
+  function toggle(id) {
+    var i = idx(id); if (i < 0) return;
+    if (!hasKids(i)) { addInside(i); return; }
+    checkpoint();
+    var el = textEl(id), off = el ? caretOffset(el) : null;
+    items[i].open = !items[i].open; render(id, off); changed();
+  }
+  function moveUp(id) {
+    var i = idx(id), d = items[i].depth, end = subtreeEnd(i), j = i - 1;
+    if (i > 0 && topOfColumn(i)) { cross(id, 0); return; }
+    while (j >= 0 && items[j].depth > d) j--;
+    if (j < 0 || items[j].depth < d) return;
+    checkpoint();
+    var off = caretOffset(textEl(id)), block = items.splice(i, end - i);
+    Array.prototype.splice.apply(items, [j, 0].concat(block)); render(id, off); changed();
+  }
+  function moveDown(id) {
+    var i = idx(id), d = items[i].depth, end = subtreeEnd(i);
+    if (end >= items.length || items[end].depth !== d) return;
+    if (items[end].col !== items[i].col) { cross(id, 1); return; }
+    checkpoint();
+    var nend = subtreeEnd(end), off = caretOffset(textEl(id)), block = items.splice(i, end - i);
+    Array.prototype.splice.apply(items, [nend - block.length, 0].concat(block)); render(id, off); changed();
+  }
+  function backspaceAtStart(id) {
+    var i = idx(id), it = items[i];
+    if (topOfColumn(i)) return false;
+    if (hasKids(i)) { if (it.depth > 0) { outdent(id); return true; } return false; }
+    if (it.depth > 0 && it.text.length > 0) { outdent(id); return true; }
+    var vis = visibleIds(), pos = vis.indexOf(id); if (pos <= 0) return false;
+    checkpoint();
+    var prevId = vis[pos - 1], prev = items[idx(prevId)], at = prev.text.length;
+    prev.text += it.text; items.splice(i, 1); render(prevId, at); changed(); return true;
+  }
+  function pasteLines(id, text) {
+    syncFromDom(id); checkpoint();
+    var lines = text.replace(/\r\n?/g, '\n').split('\n');
+    var i = idx(id), it = items[i], off = caretOffset(textEl(id)), rest = it.text.slice(off);
+    it.text = it.text.slice(0, off) + lines[0];
+    var at = hasKids(i) && !it.open ? subtreeEnd(i) : i + 1, last = it;
+    lines.slice(1).forEach(function (ln) { var n = newItem(ln.replace(/^\s+/, ''), it.depth); n.col = it.col; items.splice(at++, 0, n); last = n; });
+    var caret = last.text.length; last.text += rest;
+    render(last.id, caret); changed();
+  }
+
+  /* ── events ── */
+  outlineEl.addEventListener('input', function (e) {
+    var el = e.target; if (!el.classList || !el.classList.contains('text')) return;
+    var i = idx(el.dataset.id); if (i < 0) return;
+    markEmpty(el);
+    items[i].text = el.textContent; changed();
+  });
+  outlineEl.addEventListener('beforeinput', function (e) {
+    if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') return;
+    if (e.target.classList && e.target.classList.contains('text')) { syncFromDom(e.target.dataset.id); typingCheckpoint(e); }
+  });
+  outlineEl.addEventListener('focusin', function (e) { if (e.target.classList && e.target.classList.contains('text')) lastFocusId = e.target.dataset.id; });
+  outlineEl.addEventListener('click', function (e) {
+    var tw = e.target.closest && e.target.closest('.twist'); if (!tw) return;
+    var i = idx(tw.dataset.id); if (i < 0) return;
+    if (!hasKids(i)) { syncFromDom(tw.dataset.id); addInside(i); return; }
+    checkpoint();
+    items[i].open = !items[i].open; render(lastFocusId === tw.dataset.id ? tw.dataset.id : null); changed();
+  });
+  outlineEl.addEventListener('paste', function (e) {
+    var el = e.target; if (!el.classList || !el.classList.contains('text')) return;
+    var text = (e.clipboardData || window.clipboardData).getData('text/plain'); e.preventDefault();
+    if (text.indexOf('\n') < 0 && text.indexOf('\r') < 0) { document.execCommand('insertText', false, text); return; }
+    pasteLines(el.dataset.id, text);
+  });
+  outlineEl.addEventListener('keydown', function (e) {
+    var el = e.target; if (!el.classList || !el.classList.contains('text') || readOnly) return;
+    var id = el.dataset.id, mod = e.metaKey || e.ctrlKey;
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && mod) { e.preventDefault(); syncFromDom(id); toggle(id); return; }
+    if (e.key === 'Enter') { e.preventDefault(); enter(id); return; }
+    if (e.key === 'Tab') { e.preventDefault(); syncFromDom(id); if (e.shiftKey) outdent(id); else indent(id); return; }
+    if (e.altKey && e.shiftKey && e.key === 'ArrowUp') { e.preventDefault(); syncFromDom(id); moveUp(id); return; }
+    if (e.altKey && e.shiftKey && e.key === 'ArrowDown') { e.preventDefault(); syncFromDom(id); moveDown(id); return; }
+    var sel = window.getSelection(), collapsed = sel.rangeCount && sel.getRangeAt(0).collapsed;
+    if (e.key === 'Backspace' && collapsed && caretOffset(el) === 0) { syncFromDom(id); if (backspaceAtStart(id)) e.preventDefault(); return; }
+    if (e.key === 'ArrowUp' && !e.shiftKey && collapsed && onFirstLine(el)) {
+      var v = visibleIds(), p = v.indexOf(id); if (p > 0) { e.preventDefault(); var pe = textEl(v[p - 1]); setCaret(pe, pe.textContent.length); }
+      return;
+    }
+    if (e.key === 'ArrowDown' && !e.shiftKey && collapsed && onLastLine(el)) {
+      var v2 = visibleIds(), q = v2.indexOf(id); if (q >= 0 && q < v2.length - 1) { e.preventDefault(); setCaret(textEl(v2[q + 1]), 0); }
+    }
+  });
+
+  Object.keys(fields).forEach(function (k) {
+    var f = fields[k];
+    f.addEventListener('beforeinput', function (e) { if (e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo') { state[k] = f.textContent; typingCheckpoint(e); } });
+    f.addEventListener('input', function () { state[k] = f.textContent; markEmpty(f); changed(); });
+    f.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return; e.preventDefault();
+      var next = fields['t' + (Number(k.slice(1)) + 1)];
+      if (next) setCaret(next, next.textContent.length);
+      else { var v = visibleIds(); if (v.length) setCaret(textEl(v[0]), 0); }
+    });
+    f.addEventListener('paste', function (e) { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\s*\n\s*/g, ' ')); });
+  });
+
+  /* ── drag to move: carry a line (and everything inside it) to a new place; left/right sets its level ── */
+  var drag = null;
+  function indentPx() {
+    var m = document.createElement('div'); m.style.width = 'var(--indent)'; m.style.position = 'absolute'; m.style.visibility = 'hidden';
+    outlineEl.appendChild(m); var w = m.getBoundingClientRect().width; outlineEl.removeChild(m); return w || 24;
+  }
+  function rowOf(id) { var t = textEl(id); return t && t.parentNode; }
+  outlineEl.addEventListener('pointerdown', function (e) {
+    var g = e.target.closest && e.target.closest('.grip');
+    if (!g || readOnly || e.button !== 0 || e.pointerType === 'touch') return;
+    e.preventDefault();
+    var a = document.activeElement; if (a && a.classList && a.classList.contains('text')) { syncFromDom(a.dataset.id); a.blur(); }
+    var i = idx(g.dataset.id); if (i < 0) return;
+    var block = {}; for (var k = i; k < subtreeEnd(i); k++) block[items[k].id] = true;
+    var row = rowOf(g.dataset.id), src = row.parentNode.classList.contains('group') && row.parentNode.firstChild === row ? row.parentNode : row;
+    var line = document.createElement('div'); line.className = 'drop-line'; line.style.display = 'none'; outlineEl.appendChild(line);
+    drag = { id: g.dataset.id, block: block, src: src, grip: g, line: line, x0: e.clientX, y0: e.clientY, depth0: items[i].depth, step: indentPx(), target: null, moved: false };
+    g.classList.add('held');
+    window.addEventListener('pointermove', dragMove); window.addEventListener('pointerup', dragEnd); window.addEventListener('pointercancel', dragCancel);
+    window.addEventListener('keydown', dragKey, true);
+  });
+  function dragMove(e) {
+    if (!drag) return;
+    if (!drag.moved) { if (Math.abs(e.clientX - drag.x0) < 3 && Math.abs(e.clientY - drag.y0) < 3) return; drag.moved = true; drag.src.classList.add('drag-src'); document.body.classList.add('dragging'); }
+    if (e.clientY < 40) window.scrollBy(0, -12); else if (e.clientY > window.innerHeight - 120) window.scrollBy(0, 12);
+    var cols = outlineEl.querySelectorAll('.col'), A = cols[0].getBoundingClientRect(), B = cols[1].getBoundingClientRect();
+    var c = B.top >= A.bottom ? (e.clientY >= B.top ? 1 : 0) : (e.clientX >= B.left - drag.step ? 1 : 0), here = c ? B : A, from = items[idx(drag.id)].col, start = from ? B : A;
+    var vis = visibleIds().filter(function (id) { return !drag.block[id] && items[idx(id)].col === c; });
+    var prev = null, next = null, into = null, near = null, gap = Infinity;
+    for (var n = 0; n < vis.length; n++) {
+      var r = rowOf(vis[n]).getBoundingClientRect(), away = Math.max(r.top - e.clientY, e.clientY - r.bottom, 0);
+      if (away < gap) { gap = away; near = vis[n]; }
+      /* the middle of any line, empty toggle or not, means "inside this one" */
+      if (e.clientY > r.top + r.height * 0.3 && e.clientY < r.top + r.height * 0.7) { into = prev = vis[n]; next = vis[n + 1] || null; break; }
+      if (e.clientY < r.top + r.height / 2) { next = vis[n]; break; }
+      prev = vis[n];
+    }
+    markInto(into);
+    var pi = prev ? idx(prev) : -1, ni = next ? idx(next) : -1;
+    var maxD = prev ? items[pi].depth + 1 : 0;
+    var minD = next ? items[ni].depth : 0;
+    if (minD > maxD) minD = maxD;
+    /* start from the level of the line under the pointer (or its own level while still over itself) */
+    var own = drag.src.getBoundingClientRect(), home = c === from && e.clientY >= own.top && e.clientY <= own.bottom;
+    var base = home || !near ? drag.depth0 : items[idx(near)].depth;
+    var want = base + Math.round((e.clientX - here.left - drag.x0 + start.left) / drag.step);
+    var d = into ? maxD : Math.max(minD, Math.min(maxD, want));
+    drag.target = { prev: prev, next: next, depth: d, col: c };
+    var oRect = outlineEl.getBoundingClientRect(), y;
+    if (prev) y = rowOf(prev).getBoundingClientRect().bottom; else y = here.top;
+    drag.line.style.display = into ? 'none' : ''; drag.line.style.top = (y - oRect.top) + 'px'; drag.line.style.left = (here.left - oRect.left + d * drag.step) + 'px'; drag.line.style.width = (here.width - (d + 0.5) * drag.step) + 'px';
+  }
+  function markInto(id) {
+    var old = outlineEl.querySelector('.drop-into'), row = id ? rowOf(id) : null;
+    if (old && old !== row) old.classList.remove('drop-into');
+    if (row) row.classList.add('drop-into');
+  }
+  function dragStop() {
+    markInto(null);
+    window.removeEventListener('pointermove', dragMove); window.removeEventListener('pointerup', dragEnd); window.removeEventListener('pointercancel', dragCancel);
+    window.removeEventListener('keydown', dragKey, true);
+    document.body.classList.remove('dragging'); drag.src.classList.remove('drag-src'); drag.grip.classList.remove('held');
+    if (drag.line.parentNode) drag.line.parentNode.removeChild(drag.line);
+    var d = drag; drag = null; return d;
+  }
+  function dragCancel() { if (drag) dragStop(); }
+  function dragKey(e) { if (e.key === 'Escape' && drag) { e.preventDefault(); dragStop(); } }
+  function dragEnd() {
+    if (!drag) return;
+    var d = dragStop(); if (!d.moved || !d.target) return;
+    var before = JSON.stringify(body());
+    checkpoint();
+    var i = idx(d.id), block = items.splice(i, subtreeEnd(i) - i), shift = d.target.depth - block[0].depth;
+    block.forEach(function (b) { b.depth += shift; b.col = d.target.col; });
+    var at = d.target.next ? idx(d.target.next) : d.target.col ? items.length : rightStart();
+    Array.prototype.splice.apply(items, [at, 0].concat(block));
+    if (d.target.prev) { var p = idx(d.target.prev); if (d.target.depth > items[p].depth) items[p].open = true; }
+    bothColumns();
+    if (JSON.stringify(body()) === before) { undoStack.pop(); updateHistoryButtons(); render(d.id); return; }
+    render(d.id); changed();
+  }
+
+  /* ── saving: one record per day, in this browser ── */
+  function setStatus(s) { statusEl.textContent = (example ? 'Example entries, just to show the look. ' : '') + s; }
+  function dayKey(d) { return KEY + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function flush() {
+    clearTimeout(saveTimer); if (!dirty) return; dirty = false;
+    try { localStorage.setItem(dayKey(day), JSON.stringify(body())); example = false; setStatus('Saved in this browser only.'); }
+    catch (e) { setStatus('This browser isn’t letting the page save.'); }
+  }
+  window.addEventListener('pagehide', flush);
+
+  /* ── dates ── */
+  function plus(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  function weekStart(d) { return plus(d, -((d.getDay() - WEEK_START + 7) % 7)); }
+  function weekSince(d, from) { return Math.round((weekStart(d) - weekStart(from)) / 6048e5) + 1; }   /* week 1 is the week holding the first day */
+  function weekOfYear(d) { return weekSince(d, new Date(d.getFullYear(), 0, 1)); }
+  function paintDate() {
+    var y = day.getFullYear(), m = day.getMonth(), q = Math.floor(m / 3), today = new Date();
+    document.documentElement.style.setProperty('--month', MONTH_COLORS[m]);
+    $('d-year').textContent = y; $('d-month').textContent = MONTHS[m]; $('d-day').textContent = day.getDate(); $('d-weekday').textContent = DAYS[day.getDay()];
+    $('d-wy').textContent = 'Week ' + weekOfYear(day); $('d-wq').textContent = 'Q' + (q + 1) + ' week ' + weekSince(day, new Date(y, q * 3, 1));
+    $('go-today').disabled = day.toDateString() === today.toDateString();
+    var el = $('month'), add = function (tag, t) { var x = document.createElement(tag); x.textContent = t; el.appendChild(x); return x; };
+    el.textContent = ''; add('i', ''); add('h2', MONTHS[m]); add('i', '');
+    for (var k = 0; k < 7; k++) add('span', DAYS[(k + WEEK_START) % 7][0]);
+    var first = new Date(y, m, 1), last = new Date(y, m + 1, 0).getDate(), c = weekStart(first);
+    while (c <= new Date(y, m, last)) {
+      add('i', weekOfYear(c < first ? first : c)).title = 'Week of the year';
+      for (k = 0; k < 7; k++, c = plus(c, 1)) {
+        if (c.getMonth() !== m) { add('i', ''); continue; }
+        var b = add('button', c.getDate()); b.type = 'button'; b.dataset.d = c.getDate();
+        b.setAttribute('aria-label', MONTHS[m] + ' ' + c.getDate()); if (c.getDate() === day.getDate()) b.setAttribute('aria-current', 'date');
+      }
+    }
+  }
+  function go(d) {
+    if (day) flush();
+    day = d; lastFocusId = null; var data = null, any = false;
+    try { data = JSON.parse(localStorage.getItem(dayKey(d)) || 'null'); any = Object.keys(localStorage).some(function (k) { return /^daily-planner\.\d/.test(k); }); } catch (e) {}
+    example = !data && !any && d.toDateString() === new Date().toDateString();
+    apply(data || (example ? SAMPLE : {})); clearHistory(); paintDate(); render(); setStatus('Saves in this browser only.');
+  }
+  function L(text, depth, open, col) { return { id: uid(), text: text, depth: depth, open: open !== false, col: col ? 1 : 0 }; }
+  var SAMPLE = { t9: 'Tea and plan the day', t11: 'Call with Rosa', t14: 'Walk to the library', t18: 'Dinner, soup night', items: [
+    L('Three things for today', 0), L('Finish the reading list', 1), L('Post the thank-you cards', 1), L('Water the ferns', 1),
+    L('Garden club', 0), L('Bring', 1), L('Seed packets', 2), L('Folding chairs', 2), L('Ask about the spring sale', 1),
+    L('Errands', 0, true, 1), L('Stamps', 1, true, 1), L('Light bulbs', 1, true, 1),
+    L('Notes', 0, true, 1), L('First crocus by the back step this morning, earlier than last year.', 1, true, 1)] };
+
+  $('go-prev').addEventListener('click', function () { go(plus(day, -1)); });
+  $('go-next').addEventListener('click', function () { go(plus(day, 1)); });
+  $('go-today').addEventListener('click', function () { go(plus(new Date(), 0)); });
+  $('month').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) go(new Date(day.getFullYear(), day.getMonth(), Number(b.dataset.d))); });
+  document.querySelector('.bar').addEventListener('mousedown', function (e) { if (e.target.closest('[data-act]')) e.preventDefault(); });
+  document.querySelector('.bar').addEventListener('click', function (e) { var b = e.target.closest('[data-act]'); if (b) (b.dataset.act === 'undo' ? undo : redo)(); });
+  /* a published page can't open the print dialog, so the button shows only when the page is opened directly */
+  if (window.self === window.top) { $('print').hidden = false; $('print').addEventListener('click', function () { window.print(); }); }
+
+  function fold(open) { document.documentElement.classList.toggle('out', open); $('edge').setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  function swing(open) {
+    fold(open); $('flap').classList.toggle('swing', open); (open ? $('fold') : $('edge')).focus({ preventScroll: true });
+    try { localStorage.setItem(FOLD_KEY, open ? 'open' : 'shut'); } catch (e) {}
+  }
+  $('edge').addEventListener('click', function () { swing(true); });
+  $('fold').addEventListener('click', function () { swing(false); });
+  var was = null; try { was = localStorage.getItem(FOLD_KEY); } catch (e) {} fold(was !== 'shut');
+
+  /* clicking blank paper below the notes carries on writing there */
+  $('day').addEventListener('click', function (e) {
+    if (e.target !== $('day') && e.target !== outlineEl && !e.target.classList.contains('col')) return;
+    var cols = outlineEl.querySelectorAll('.col'), B = cols[1].getBoundingClientRect(), A = cols[0].getBoundingClientRect();
+    var c = B.top >= A.bottom ? (e.clientY >= B.top ? 1 : 0) : (e.clientX >= B.left ? 1 : 0), end = c ? items.length : rightStart(), last = items[end - 1];
+    if (e.clientY < cols[c].lastElementChild.getBoundingClientRect().bottom) return;
+    if (last.text || last.depth) { checkpoint(); last = blank(c); items.splice(end, 0, last); render(last.id, 0); changed(); } else render(last.id, 0);
+  });
+
+  document.querySelectorAll('.rules').forEach(function (svg) {   /* the grid, drawn as real lines for print */
+    var w = svg.viewBox.baseVal.width; for (var p = '', g = 0; g <= 43; g++) p += 'M0 ' + g + 'H' + w + (g <= w ? 'M' + g + ' 0V43' : '');
+    svg.firstChild.setAttribute('d', p);
+  });
+  go(plus(new Date(), 0));
+})();
+</script>
+</html>
