@@ -1,0 +1,17 @@
+{
+  "name": "Star Trek Dashboard",
+  "standalone": true,
+  "about": "An LCARS-style dashboard using Fournée's color and type roles. One large area and a stack of three small ones: choose what each shows, type over the lettering, drag the dividers, or send the stack to a second monitor. Display holds two looks (LCARS and Sleek) and five color pickers. The lists are made-up samples, and what you change is kept in your browser only. Colors start from fournee-recipe.json and are then set by the pickers, so the book's editor skips it.",
+  "preview": "index.html",
+  "fonts": {
+    "Titles": "Big Shoulders",
+    "Text": "Oswald"
+  },
+  "colors": {
+    "background": "#000000",
+    "text": "#FFFFFF",
+    "frame and titles": "#28C5FE",
+    "menu and lines": "#6B8BB1",
+    "panels and alerts": "#F77881"
+  }
+}

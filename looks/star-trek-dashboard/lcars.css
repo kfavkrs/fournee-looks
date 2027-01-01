@@ -1,0 +1,51 @@
+/* The LCARS look: solid color behind the words, kept slim so the middle stays open. Sits on top of dashboard.css (Sleek). */
+:root[data-look="lcars"] {
+  .screen { --arm: 1.25rem; --side: 4.5rem; --gap: .25rem; padding: .75rem; }
+  .main { grid-template-columns: 5.25rem minmax(0, 1fr); }
+
+  /* frame */
+  .top { height: auto; align-items: flex-start; }
+  .side .top { height: 1.5rem; }
+  .elbow { position: relative; width: 8rem; border: 0; margin: 0; }
+  .elbow::after { content: ""; position: absolute; left: var(--side); width: 1rem; height: 1rem; }
+  .top .elbow { height: 2.75rem; border-radius: 2.5rem 0 0 0; background:
+    linear-gradient(var(--c1) 0 0) 0 0 / 100% var(--arm) no-repeat, linear-gradient(var(--c1) 0 0) 0 0 / var(--side) 100% no-repeat; }
+  .top .elbow::after { top: var(--arm); background: radial-gradient(circle at 100% 100%, transparent .97rem, var(--c1) 1rem); }
+  .bottom { height: 2.25rem; align-items: flex-end; }
+  .bottom .elbow { height: 100%; border-radius: 0 0 0 2.25rem; background:
+    linear-gradient(var(--c1) 0 0) 0 100% / 100% var(--arm) no-repeat, linear-gradient(var(--c1) 0 0) 0 0 / var(--side) 100% no-repeat; }
+  .bottom .elbow::after { bottom: var(--arm); background: radial-gradient(circle at 100% 0, transparent .97rem, var(--c1) 1rem); }
+  .bar { height: var(--arm); align-self: flex-start; }
+  .bar.end { border-radius: 0 .625rem .625rem 0; } .bar.start { border-radius: .625rem 0 0 .625rem; }
+  .top h1 { font-size: calc(1.625rem * var(--scale)); line-height: var(--arm); overflow: visible; padding: 0 .5rem; font-weight: 700; }
+  .bottom .line, .bottom .when { height: var(--arm); line-height: var(--arm); border: 0; background: var(--c2); color: var(--c2-on); text-shadow: var(--c2-edge); font-weight: 400; padding: 0 .75rem; }
+  .bottom .when { border-radius: 0 .625rem .625rem 0; }
+
+  /* left menu */
+  .menu { width: var(--side); margin: 0; }
+  .menu button { min-height: 2.375rem; padding: .25rem .375rem .125rem; letter-spacing: calc(var(--track) / 2); border: 0; text-align: right; background: var(--c2); color: var(--c2-on); text-shadow: var(--c2-edge); font-size: var(--menu); font-weight: 600; display: flex; align-items: flex-end; justify-content: flex-end; }
+  .menu button:hover { filter: brightness(1.1); }
+  .menu button:nth-child(5), .menu button:nth-child(7) { background: var(--c3); color: var(--c3-on); text-shadow: var(--c3-edge); }
+  .menu button[aria-pressed="true"] { background: var(--c1); color: var(--c1-on); text-shadow: var(--c1-edge); box-shadow: inset .1875rem 0 0 var(--fr-text); }
+  .menu .fill { border: 0; background: color-mix(in srgb, var(--c2) 55%, var(--fr-bg)); }
+
+  /* large area */
+  .work { margin-top: -1.125rem; padding: 0 0 .25rem; }
+  .large { padding: .875rem 1.5rem .875rem .25rem; }
+  .bracket { border-width: .375rem .625rem .375rem 0; border-radius: 0 2rem 2rem 0; }
+  .bracket::before, .bracket::after { content: ""; position: absolute; height: .375rem; left: 0; background: var(--c2); box-shadow: .25rem 0 0 var(--fr-bg); }
+  .bracket::before { top: -.375rem; width: 22%; } .bracket::after { bottom: -.375rem; width: 34%; }
+  .large h2 { font-weight: 700; }
+
+  /* small areas */
+  .area { border: 0; border-radius: 0; background: linear-gradient(var(--c2) 0 0) 0 1.75rem / .5rem 100% no-repeat, linear-gradient(var(--fr-surface) 0 0) .75rem 1.75rem / 100% 100% no-repeat; }
+  .area .head { height: 1.5rem; margin-bottom: .25rem; padding: 0 .125rem 0 .875rem; background: var(--c3); color: var(--c3-on); text-shadow: var(--c3-edge); border-radius: 1rem 0 0 0; }
+  .area h2 { font-size: calc(1rem * var(--scale)); }
+  .area .pick { color: inherit; width: 1.5rem; height: 1.5rem; } .area .pick:hover { background: rgb(0 0 0 / .2); }
+  .area [contenteditable]:focus { outline-color: currentColor; }
+  .area .body { padding: .375rem .75rem .375rem 1.375rem; }
+  .side .area h2 { font-size: calc(1.125rem * var(--scale)); }
+
+  li::before { width: .75rem; height: .375rem; transform: translateY(-.15em); }
+  .colors { left: calc(6.25rem + var(--margin)); bottom: 2.75rem; }
+}

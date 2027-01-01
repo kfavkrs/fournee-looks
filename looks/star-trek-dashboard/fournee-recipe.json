@@ -1,0 +1,9 @@
+{
+  "name": "Star Trek Dashboard",
+  "scheme": "Dark",
+  "frosting": { "colors": {
+    "bg": "#2A2D31", "surface": "#33373C", "border": "#4A4F56", "text": "#EEF2F6", "muted": "#B4BBC4",
+    "accent": "#28C5FE", "accent-text": "#28C5FE", "button": "#28C5FE", "button-text": "#16181B",
+    "progress-fill": "#28C5FE", "progress-track": "#4A4F56" } },
+  "fontdant": { "faces": { "display": "big-shoulders", "text": "oswald", "mono": "jetbrains-mono" } }
+}
